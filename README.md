@@ -55,7 +55,7 @@ DATABASE_URL=postgresql://...-pooler...neon.tech/neondb?sslmode=require
 
 Tables and the pgvector extension are created on first start. With a hosted database, new projects use the **Lite** search model by default, because the local model's runtime (about 290 MB) is over Vercel's function size limit. For better search on Vercel, choose an embedding API in Settings instead.
 
-Deploying the dashboard to Vercel:
+Deploying the dashboard to Vercel (tested: pages, sign-up, uploads with indexing after the response, chat and the cron route all work against Neon):
 
 1. Push the repo to GitHub and import it in Vercel. Set **Root Directory** to `apps/dashboard` (the included `vercel.json` installs from the repo root so the chat package gets built).
 2. Add environment variables: `DATABASE_URL` (Neon pooled string), `AUTH_SECRET` (any long random string), `COOKIE_SECURE=1`, `CRON_SECRET` (any random string), and optionally `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`.

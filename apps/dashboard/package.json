@@ -6,7 +6,9 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start --port 3000",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "predev": "node scripts/copy-widget.mjs",
+    "prebuild": "node scripts/copy-widget.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

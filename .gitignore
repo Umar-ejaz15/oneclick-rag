@@ -9,3 +9,4 @@ data
 .impeccable
 .claude/settings.local.json
 .neon
+apps/dashboard/public/widget.js
