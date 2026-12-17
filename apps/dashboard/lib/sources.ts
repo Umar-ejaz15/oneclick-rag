@@ -34,10 +34,21 @@ export async function saveUpload(project: ProjectRow, file: File, opts: { conver
 
 export async function createSource(
   project: ProjectRow,
-  input: { type: SourceType; name?: string; config: Record<string, unknown>; syncIntervalMinutes?: number },
+  input: { type: SourceType | "database"; name?: string; config: Record<string, unknown>; syncIntervalMinutes?: number },
 ) {
   const c = input.config ?? {};
   let name = input.name?.trim() || "";
+  // Databases: the connection string says which kind it is, so nobody has to choose
+  if (input.type === "database" || input.type === "postgres" || input.type === "mysql" || input.type === "mongodb") {
+    const conn = String(c.connectionString ?? "").trim();
+    const kind = detectDatabase(conn);
+    if (!kind) throw new HttpError(400, "That doesn't look like a connection string. It should start with postgres://, mysql:// or mongodb://");
+    input = { ...input, type: kind };
+    // Hosted databases need SSL; local ones usually don't have it
+    if (c.ssl === undefined) c.ssl = !/@(localhost|127\.0\.0\.1|host\.docker\.internal)[:/]/.test(conn) && kind !== "mongodb";
+  }
+  // Sensible freshness without asking: websites and data change, pasted text doesn't
+  const autoInterval = input.type === "text" ? 0 : 1440;
   switch (input.type) {
     case "text":
       if (!String(c.text ?? "").trim()) throw new HttpError(400, "Write some text first");
@@ -50,6 +61,11 @@ export async function createSource(
         const u = new URL(url);
         if (!/^https?:$/.test(u.protocol)) throw new Error();
         name ||= input.type === "website" ? u.host : `${u.host}${u.pathname}`;
+        if (input.type === "website") {
+          // A deep link like example.com/docs means "just the docs"
+          if (c.includePath === undefined && u.pathname.length > 1 && !/\.\w{2,5}$/.test(u.pathname)) c.includePath = u.pathname.replace(/\/+$/, "");
+          if (!c.maxPages) c.maxPages = process.env.VERCEL ? 40 : 100;
+        }
       } catch {
         throw new HttpError(400, "Enter a full address starting with https://");
       }
@@ -73,7 +89,7 @@ export async function createSource(
       throw new HttpError(400, "Unknown source type");
   }
   const id = newId("src");
-  const interval = Math.max(0, Math.min(Number(input.syncIntervalMinutes ?? 0), 60 * 24 * 7));
+  const interval = Math.max(0, Math.min(Number(input.syncIntervalMinutes ?? autoInterval), 60 * 24 * 7));
   await q("insert into sources (id, project_id, type, name, config, sync_interval_minutes) values ($1,$2,$3,$4,$5,$6)", [
     id,
     project.id,
@@ -84,6 +100,13 @@ export async function createSource(
   ]);
   await enqueue(id);
   return id;
+}
+
+export function detectDatabase(conn: string): "postgres" | "mysql" | "mongodb" | null {
+  if (/^postgres(ql)?:\/\//i.test(conn)) return "postgres";
+  if (/^mysql2?:\/\//i.test(conn) || /^mariadb:\/\//i.test(conn)) return "mysql";
+  if (/^mongodb(\+srv)?:\/\//i.test(conn)) return "mongodb";
+  return null;
 }
 
 /** Hide database passwords and API tokens when sending a source to the browser */

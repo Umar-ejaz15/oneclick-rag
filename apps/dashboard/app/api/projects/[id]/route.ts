@@ -3,13 +3,21 @@ import { handler, json, requireProject } from "@/lib/http";
 import { getProject, isMasked, publicSettings } from "@/lib/projects";
 import { embeddingKey } from "@/lib/rag/embed";
 import { reindexProject } from "@/lib/rag/ingest";
+import { resolveLlmConfig, type Llm } from "@/lib/rag/llm";
+import { fullContextBudget } from "@/lib/rag/retrieve";
 import { mergeDeep, type Appearance, type ProjectSettings } from "@/lib/types";
 
 type Ctx = { params: Promise<{ id: string }> };
 
+/** What "automatic" resolves to right now, so the dashboard can say it in words */
+function resolved(project: Awaited<ReturnType<typeof requireProject>>["project"]) {
+  const cfg = resolveLlmConfig(project.settings.llm);
+  return { model: cfg?.model ?? null, modelLabel: cfg?.label ?? null, fullContextBudget: fullContextBudget(project, cfg ? ({ model: cfg.model } as Llm) : null) };
+}
+
 export const GET = handler(async (_req: Request, { params }: Ctx) => {
   const { project } = await requireProject((await params).id);
-  return json({ project: { ...project, settings: publicSettings(project.settings) } });
+  return json({ project: { ...project, settings: publicSettings(project.settings) }, resolved: resolved(project) });
 });
 
 export const PATCH = handler(async (req: Request, { params }: Ctx) => {

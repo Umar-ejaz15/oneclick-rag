@@ -27,6 +27,13 @@ export function Integrations({ projectId, publicKey }: { projectId: string; publ
   const mcpUrl = `${origin}/api/mcp?key=${publicKey}`;
   const llms = `${origin}/api/v1/llms?key=${publicKey}`;
   const save = async (next = s) => {
+    // A signing secret is made for you the first time a URL is saved
+    if (next.webhookUrl && !next.webhookSecret) {
+      const bytes = crypto.getRandomValues(new Uint8Array(24));
+      next = { ...next, webhookSecret: "whsec_" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("") };
+      setS(next);
+      toast.message("A signing secret was created. Copy it now: it's hidden after you leave this page.", { duration: 8000 });
+    }
     setBusy(true);
     try {
       const r = await api<{ project: { settings: ProjectSettings } }>(`/api/projects/${projectId}`, { method: "PATCH", json: { settings: { integrations: next } } });
@@ -129,7 +136,10 @@ export function Integrations({ projectId, publicKey }: { projectId: string; publ
                 <Input id="whurl" value={s.webhookUrl} onChange={(e) => setS({ ...s, webhookUrl: e.target.value })} placeholder="https://hooks.zapier.com/…" className="font-mono text-[13px]" />
               </Field>
               <Field label="Signing secret" htmlFor="whsec" hint="Each request carries x-oneclick-signature: sha256=HMAC(secret, body). Check it to know the event came from here.">
-                <Input id="whsec" type="password" autoComplete="off" value={s.webhookSecret} onChange={(e) => setS({ ...s, webhookSecret: e.target.value })} placeholder="Any long random string" />
+                <div className="flex gap-2">
+                  <Input id="whsec" type={s.webhookSecret.includes("••••") ? "password" : "text"} autoComplete="off" value={s.webhookSecret} onChange={(e) => setS({ ...s, webhookSecret: e.target.value })} placeholder="Created for you when you save" className="font-mono text-[12.5px]" />
+                  {s.webhookSecret && !s.webhookSecret.includes("••••") && <CopyButton text={s.webhookSecret} label="Copy" className="shrink-0 border border-border bg-card px-3 hover:bg-muted" />}
+                </div>
               </Field>
               <fieldset>
                 <legend className="mb-2 text-[13px] font-semibold">Send these events</legend>

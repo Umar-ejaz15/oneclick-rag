@@ -26,8 +26,10 @@ export function ProjectsHome() {
     e.preventDefault();
     setBusy(true);
     try {
-      const { id } = await api<{ id: string }>("/api/projects", { method: "POST", json: { name: new FormData(e.currentTarget).get("name") } });
-      router.push(`/dashboard/${id}/knowledge`);
+      const { id, website } = await api<{ id: string; website: string | null }>("/api/projects", { method: "POST", json: { name: new FormData(e.currentTarget).get("name") } });
+      if (website) toast.success("Reading your website. Answers are ready in about a minute.");
+      // With a website the overview shows indexing progress; without one, go and add knowledge
+      router.push(website ? `/dashboard/${id}` : `/dashboard/${id}/knowledge`);
       router.refresh();
     } catch (err) {
       toast.error((err as Error).message);
@@ -48,7 +50,7 @@ export function ProjectsHome() {
       ) : projects.length === 0 ? (
         <div className="rounded-[8px] border border-dashed border-border bg-card">
           <Empty icon={<Bot className="h-6 w-6" />} title="Create your first assistant" action={<Button variant="primary" onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> New project</Button>}>
-            Name it after the website or app it will live in. You'll add knowledge next.
+            Type your website address and it starts learning from it straight away.
           </Empty>
         </div>
       ) : (
@@ -73,8 +75,8 @@ export function ProjectsHome() {
       )}
       <Modal open={open} onClose={() => setOpen(false)} title="New project">
         <form onSubmit={create} className="space-y-5">
-          <Field label="Project name" htmlFor="pname" hint="Shown as the assistant's name until you change it on the Appearance page.">
-            <Input id="pname" name="name" required autoFocus placeholder="e.g. Acme help center" />
+          <Field label="Your website, or a name" htmlFor="pname" hint="With a website address we read it right away and the assistant is ready in about a minute. You can add files and other sources later.">
+            <Input id="pname" name="name" required autoFocus placeholder="yourstore.com" autoComplete="url" />
           </Field>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>

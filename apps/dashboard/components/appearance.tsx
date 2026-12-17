@@ -1,12 +1,12 @@
 "use client";
 
 import { OneClickChat, themes, type ThemeName, type ThemeTokens } from "@oneclick-rag/react";
-import { Plus, RotateCcw, X } from "lucide-react";
+import { Plus, RotateCcw, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api, useApi } from "@/lib/client";
 import type { Appearance } from "@/lib/types";
-import { Button, cn, Field, Input, PageHeader, Segmented, Select, Spinner, Switch, Textarea } from "./ui";
+import { Button, cn, Field, Input, MoreOptions, PageHeader, Segmented, Select, Spinner, Switch, Textarea } from "./ui";
 
 const PRESETS: { name: ThemeName; label: string; note: string }[] = [
   { name: "signal", label: "Signal", note: "Sign black and yellow" },
@@ -45,6 +45,7 @@ export function AppearanceStudio({ projectId, publicKey }: { projectId: string; 
   const [busy, setBusy] = useState(false);
   const [origin, setOrigin] = useState("");
   const [previewKey, setPreviewKey] = useState(0);
+  const [suggesting, setSuggesting] = useState(false);
   useEffect(() => setOrigin(window.location.origin), []);
   useEffect(() => {
     if (data && !a) {
@@ -64,10 +65,31 @@ export function AppearanceStudio({ projectId, publicKey }: { projectId: string; 
     setA({ ...a, themeOverrides: o });
   };
 
+  // One colour drives the brand; readable text is chosen for it
+  const setBrand = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16);
+    const lum = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+    const ink = lum > 0.6 ? "#1D1D1B" : "#FFFFFF";
+    setA({ ...a, themeOverrides: { ...a.themeOverrides, primary: hex, primaryText: ink, userBubble: hex, userText: ink, launcherBackground: hex, launcherText: ink } });
+  };
+  const suggest = async () => {
+    setSuggesting(true);
+    try {
+      const r = await api<{ questions: string[] }>(`/api/projects/${projectId}/suggest`, { method: "POST" });
+      setA({ ...a, suggestedQuestions: r.questions });
+      toast.success("Written from your content. Save to publish them.");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSuggesting(false);
+    }
+  };
+
   const save = async () => {
     setBusy(true);
     try {
       const r = await api<{ project: { appearance: Appearance } }>(`/api/projects/${projectId}`, { method: "PATCH", json: { appearance: a } });
+      setA(r.project.appearance);
       setSaved(JSON.stringify(r.project.appearance));
       toast.success("Saved. Live on every site using this project.");
     } catch (e) {
@@ -120,107 +142,119 @@ export function AppearanceStudio({ projectId, publicKey }: { projectId: string; 
             </div>
           </section>
 
-          <section>
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold">Colours and shape</h2>
-              {Object.keys(a.themeOverrides).length > 0 && (
-                <Button variant="ghost" size="sm" onClick={() => set("themeOverrides", {})}><RotateCcw className="h-3.5 w-3.5" /> Reset to theme</Button>
-              )}
-            </div>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
-              {COLORS.map((c) => {
-                const val = String(tokens[c.key]);
-                return (
-                  <label key={c.key} className="flex items-center gap-2.5 rounded-[6px] border border-border bg-card p-2">
-                    <input type="color" className="h-8 w-8 shrink-0" value={isHex(val) ? val : "#ffffff"} onChange={(e) => setTok(c.key, e.target.value as never)} />
-                    <span className="min-w-0">
-                      <span className="block text-[12.5px] font-medium">{c.label}</span>
-                      <span className="block truncate font-mono text-[11px] text-muted-foreground">{isHex(val) ? val.toUpperCase() : "custom"}</span>
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-            <div className="mt-6 grid gap-5 sm:grid-cols-2">
-              <Field label={`Window corners: ${tokens.radius}px`} htmlFor="rad">
-                <input id="rad" type="range" min={0} max={32} value={tokens.radius} onChange={(e) => setTok("radius", Number(e.target.value))} className="w-full" />
-              </Field>
-              <Field label={`Bubble corners: ${tokens.bubbleRadius}px`} htmlFor="brad">
-                <input id="brad" type="range" min={0} max={26} value={tokens.bubbleRadius} onChange={(e) => setTok("bubbleRadius", Number(e.target.value))} className="w-full" />
-              </Field>
-              <Field label="Font" htmlFor="font">
-                <Select id="font" value={a.themeOverrides.fontFamily ?? ""} onChange={(e) => setTok("fontFamily", e.target.value || undefined)}>
-                  {FONTS.map((f) => <option key={f.l} value={f.v}>{f.l}</option>)}
-                </Select>
-              </Field>
-              <Field label="Launcher button" htmlFor="shape">
-                <Segmented
-                  value={tokens.launcherShape}
-                  onChange={(v) => setTok("launcherShape", v)}
-                  options={[
-                    { value: "squircle", label: "Rounded" },
-                    { value: "circle", label: "Circle" },
-                    { value: "pill", label: "With label" },
-                  ]}
-                />
-              </Field>
-              <Field label="Colour scheme" htmlFor="scheme" hint="Auto follows the visitor's system setting.">
-                <Segmented
-                  value={a.colorScheme}
-                  onChange={(v) => set("colorScheme", v)}
-                  options={[
-                    { value: "light", label: "Light" },
-                    { value: "dark", label: "Dark" },
-                    { value: "auto", label: "Auto" },
-                  ]}
-                />
-              </Field>
-              <Field label="Position" htmlFor="pos">
-                <Segmented
-                  value={a.position}
-                  onChange={(v) => set("position", v)}
-                  options={[
-                    { value: "bottom-right", label: "Bottom right" },
-                    { value: "bottom-left", label: "Bottom left" },
-                  ]}
-                />
-              </Field>
-            </div>
+          <section className="grid gap-5 sm:grid-cols-2">
+            <Field label="Brand colour" htmlFor="brand" hint="Buttons, your visitor's messages and the chat button. Text colour is picked for contrast.">
+              <div className="flex items-center gap-3">
+                <input id="brand" type="color" className="h-10 w-14 shrink-0 cursor-pointer rounded-[6px] border border-border" value={isHex(String(tokens.primary)) ? String(tokens.primary) : "#1d1d1b"} onChange={(e) => setBrand(e.target.value)} />
+                <span className="font-mono text-[13px] text-muted-foreground">{String(tokens.primary).toUpperCase()}</span>
+                {Object.keys(a.themeOverrides).length > 0 && (
+                  <Button variant="ghost" size="sm" onClick={() => set("themeOverrides", {})}><RotateCcw className="h-3.5 w-3.5" /> Theme colours</Button>
+                )}
+              </div>
+            </Field>
+            <Field label="Position" htmlFor="pos">
+              <Segmented
+                value={a.position}
+                onChange={(v) => set("position", v)}
+                options={[
+                  { value: "bottom-right", label: "Bottom right" },
+                  { value: "bottom-left", label: "Bottom left" },
+                ]}
+              />
+            </Field>
           </section>
 
           <section className="space-y-5">
             <h2 className="text-[15px] font-semibold">Words</h2>
             <div className="grid gap-5 sm:grid-cols-2">
               <Field label="Assistant name" htmlFor="bn"><Input id="bn" value={a.botName} onChange={(e) => set("botName", e.target.value)} /></Field>
-              <Field label="Avatar image URL (optional)" htmlFor="av"><Input id="av" placeholder="https://…/logo.png" value={a.avatarUrl} onChange={(e) => set("avatarUrl", e.target.value)} /></Field>
               <Field label="Greeting" htmlFor="wt"><Input id="wt" value={a.welcomeTitle} onChange={(e) => set("welcomeTitle", e.target.value)} /></Field>
-              <Field label="Input placeholder" htmlFor="ph"><Input id="ph" value={a.placeholder} onChange={(e) => set("placeholder", e.target.value)} /></Field>
             </div>
             <Field label="Welcome message" htmlFor="wm"><Textarea id="wm" rows={2} value={a.welcomeMessage} onChange={(e) => set("welcomeMessage", e.target.value)} /></Field>
-            <Field label="Starter questions" htmlFor="sq" hint="Shown as buttons before the first message. Three or four work best.">
+            <Field label="Starter questions" htmlFor="sq" hint="Buttons shown before the first message. Written from your content automatically when knowledge is added.">
               <div className="space-y-2">
                 {a.suggestedQuestions.map((q, i) => (
                   <div key={i} className="flex gap-2">
                     <Input
+                      aria-label={`Starter question ${i + 1}`}
                       value={q}
                       onChange={(e) => set("suggestedQuestions", a.suggestedQuestions.map((x, j) => (j === i ? e.target.value : x)))}
                     />
                     <Button variant="ghost" size="icon" aria-label="Remove question" onClick={() => set("suggestedQuestions", a.suggestedQuestions.filter((_, j) => j !== i))}><X className="h-4 w-4" /></Button>
                   </div>
                 ))}
-                {a.suggestedQuestions.length < 6 && (
-                  <Button variant="outline" size="sm" onClick={() => set("suggestedQuestions", [...a.suggestedQuestions, ""])}><Plus className="h-3.5 w-3.5" /> Add question</Button>
-                )}
+                <div className="flex flex-wrap gap-2">
+                  {a.suggestedQuestions.length < 6 && (
+                    <Button variant="outline" size="sm" onClick={() => set("suggestedQuestions", [...a.suggestedQuestions, ""])}><Plus className="h-3.5 w-3.5" /> Add question</Button>
+                  )}
+                  <Button variant="outline" size="sm" loading={suggesting} onClick={suggest}><Sparkles className="h-3.5 w-3.5" /> Write them from my content</Button>
+                </div>
               </div>
             </Field>
-            {tokens.launcherShape === "pill" && (
-              <Field label="Launcher label" htmlFor="ll"><Input id="ll" placeholder="Ask us" value={a.launcherLabel} onChange={(e) => set("launcherLabel", e.target.value)} /></Field>
-            )}
-            <div className="divide-y divide-border rounded-[8px] border border-border bg-card px-4">
-              <div className="py-2"><Switch checked={a.showSources} onChange={(v) => set("showSources", v)} label="Show sources under answers" description="Visitors can open each source and see the highlighted passage." /></div>
-              <div className="py-2"><Switch checked={a.showBranding} onChange={(v) => set("showBranding", v)} label="Show “Powered by OneClick RAG”" /></div>
-            </div>
           </section>
+
+          <MoreOptions label="Fine-tune colours, shape, font and branding">
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+                {COLORS.map((c) => {
+                  const val = String(tokens[c.key]);
+                  return (
+                    <label key={c.key} className="flex items-center gap-2.5 rounded-[6px] border border-border bg-card p-2">
+                      <input type="color" className="h-8 w-8 shrink-0" value={isHex(val) ? val : "#ffffff"} onChange={(e) => setTok(c.key, e.target.value as never)} />
+                      <span className="min-w-0">
+                        <span className="block text-[12.5px] font-medium">{c.label}</span>
+                        <span className="block truncate font-mono text-[11px] text-muted-foreground">{isHex(val) ? val.toUpperCase() : "custom"}</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field label={`Window corners: ${tokens.radius}px`} htmlFor="rad">
+                  <input id="rad" type="range" min={0} max={32} value={tokens.radius} onChange={(e) => setTok("radius", Number(e.target.value))} className="w-full" />
+                </Field>
+                <Field label={`Bubble corners: ${tokens.bubbleRadius}px`} htmlFor="brad">
+                  <input id="brad" type="range" min={0} max={26} value={tokens.bubbleRadius} onChange={(e) => setTok("bubbleRadius", Number(e.target.value))} className="w-full" />
+                </Field>
+                <Field label="Font" htmlFor="font">
+                  <Select id="font" value={a.themeOverrides.fontFamily ?? ""} onChange={(e) => setTok("fontFamily", e.target.value || undefined)}>
+                    {FONTS.map((f) => <option key={f.l} value={f.v}>{f.l}</option>)}
+                  </Select>
+                </Field>
+                <Field label="Colour scheme" htmlFor="scheme" hint="Auto follows the visitor's system.">
+                  <Segmented
+                    value={a.colorScheme}
+                    onChange={(v) => set("colorScheme", v)}
+                    options={[
+                      { value: "light", label: "Light" },
+                      { value: "dark", label: "Dark" },
+                      { value: "auto", label: "Auto" },
+                    ]}
+                  />
+                </Field>
+                <Field label="Chat button" htmlFor="shape">
+                  <Segmented
+                    value={tokens.launcherShape}
+                    onChange={(v) => setTok("launcherShape", v)}
+                    options={[
+                      { value: "squircle", label: "Rounded" },
+                      { value: "circle", label: "Circle" },
+                      { value: "pill", label: "With label" },
+                    ]}
+                  />
+                </Field>
+                {tokens.launcherShape === "pill" && (
+                  <Field label="Button label" htmlFor="ll"><Input id="ll" placeholder="Ask us" value={a.launcherLabel} onChange={(e) => set("launcherLabel", e.target.value)} /></Field>
+                )}
+                <Field label="Avatar image URL" htmlFor="av"><Input id="av" placeholder="https://…/logo.png" value={a.avatarUrl} onChange={(e) => set("avatarUrl", e.target.value)} /></Field>
+                <Field label="Input placeholder" htmlFor="ph"><Input id="ph" value={a.placeholder} onChange={(e) => set("placeholder", e.target.value)} /></Field>
+              </div>
+              <div className="divide-y divide-border rounded-[8px] border border-border bg-card px-4">
+                <div className="py-2"><Switch checked={a.showSources} onChange={(v) => set("showSources", v)} label="Show sources under answers" description="Visitors can open each source and see the highlighted passage." /></div>
+                <div className="py-2"><Switch checked={a.showBranding} onChange={(v) => set("showBranding", v)} label="Show “Powered by OneClick RAG”" /></div>
+              </div>
+            </div>
+          </MoreOptions>
         </div>
 
         <div className="xl:sticky xl:top-8 xl:self-start">

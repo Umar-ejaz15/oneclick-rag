@@ -1,4 +1,5 @@
 import { redactText } from "../features/pii";
+import { autoSuggest } from "../features/suggest";
 import { one, q, toVector } from "../db";
 import { estimateTokens, newId, sha1 } from "../ids";
 import { getProject } from "../projects";
@@ -87,6 +88,7 @@ export async function processSource(sourceId: string, force = false) {
        where id=$1`,
       [sourceId, summary, stats?.docs ?? 0, stats?.sections ?? 0, stats?.chunks ?? 0, stats?.tokens ?? 0],
     );
+    if (!source.conversation_id) await autoSuggest(source.project_id).catch(() => {});
   } catch (e) {
     await q(
       `update sources set status='error', error=$2, progress=null,

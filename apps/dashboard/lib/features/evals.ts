@@ -101,8 +101,8 @@ export async function generateCases(project: ProjectRow, count: number): Promise
     [project.id, count],
   );
   const llm = await getLlm(project.settings.llm);
-  const out: EvalCase[] = [];
-  for (const s of secs) {
+  // Written in parallel: 8 questions take as long as 2
+  const out = await pool(secs, 4, async (s): Promise<EvalCase> => {
     let question = "";
     let expected = "";
     if (llm) {
@@ -112,10 +112,10 @@ export async function generateCases(project: ProjectRow, count: number): Promise
             { role: "system", content: "You write test questions for a help assistant. Reply with JSON only." },
             {
               role: "user",
-              content: `Write one question a real visitor might ask that this passage answers, plus 1 to 3 short key terms (exact words from the passage) a correct answer must contain.\nPassage (${s.path}):\n${s.content.slice(0, 1800)}\n\nReply as {"question": "...", "terms": ["..."]}`,
+              content: `Write one question a real visitor might ask that this passage answers, plus 1 to 3 key terms a correct answer must contain: each 1 to 3 words, copied exactly from the passage (a number, name or keyword, not a phrase).\nPassage (${s.path}):\n${s.content.slice(0, 1800)}\n\nReply as {"question": "...", "terms": ["..."]}`,
             },
           ],
-          { maxTokens: 200 },
+          { maxTokens: 300 },
         )
         .catch(() => "");
       const j = parseJsonLoose<{ question?: string; terms?: string[] }>(raw);
@@ -125,11 +125,11 @@ export async function generateCases(project: ProjectRow, count: number): Promise
       }
     }
     if (!question) {
-      const title = s.title.replace(/[#:*]/g, "").trim();
-      question = /\?$/.test(title) ? title : `What does the ${s.doc === title ? "page" : `"${s.doc}" page`} say about ${title.toLowerCase()}?`;
+      const topic = (s.title.split(":").pop() ?? s.title).replace(/[#*]/g, "").trim();
+      question = /\?$/.test(topic) ? topic : `What do you say about ${topic.charAt(0).toLowerCase()}${topic.slice(1)}?`;
     }
-    out.push({ id: newId("case"), question, expected, expectedSource: s.doc });
-  }
+    return { id: newId("case"), question, expected, expectedSource: s.doc };
+  });
   return out;
 }
 

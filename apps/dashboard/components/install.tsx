@@ -12,7 +12,7 @@ type Tab = "react" | "script" | "custom" | "api";
 export function Install({ projectId }: { projectId: string }) {
   const { data, refresh } = useApi<{ project: { public_key: string; secret_key: string; name: string } }>(`/api/projects/${projectId}`);
   const [origin, setOrigin] = useState("http://localhost:3000");
-  const [tab, setTab] = useState<Tab>("react");
+  const [tab, setTab] = useState<Tab>("script");
   const [reveal, setReveal] = useState(false);
   useEffect(() => setOrigin(window.location.origin), []);
   if (!data) return <Spinner />;
@@ -45,13 +45,15 @@ export function Install({ projectId }: { projectId: string }) {
         />
       </section>
 
+      <InstallCheck projectId={projectId} />
+
       <div className="mb-6">
         <Segmented<Tab>
           value={tab}
           onChange={setTab}
           options={[
-            { value: "react", label: "React and Next.js" },
             { value: "script", label: "Any website" },
+            { value: "react", label: "React and Next.js" },
             { value: "custom", label: "Custom design" },
             { value: "api", label: "Server API" },
           ]}
@@ -275,5 +277,35 @@ function KeyRow({ label, hint, value, copyValue, onRotate, extra }: { label: str
       </div>
       <p className="mt-2 text-[12.5px] text-muted-foreground">{hint}</p>
     </div>
+  );
+}
+
+function InstallCheck({ projectId }: { projectId: string }) {
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  return (
+    <form
+      className="mb-8 rounded-[8px] border border-border bg-card p-4"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setResult(null);
+        try {
+          setResult(await api<{ ok: boolean; message: string }>(`/api/projects/${projectId}/check-install`, { method: "POST", json: { url } }));
+        } catch (x) {
+          setResult({ ok: false, message: (x as Error).message });
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <label htmlFor="chk" className="mb-1.5 block text-[13px] font-semibold">Already added it? Check a page</label>
+      <div className="flex gap-2">
+        <input id="chk" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="yourstore.com" className="h-10 w-full rounded-[6px] border border-border bg-background px-3 text-sm outline-none focus:border-foreground focus:ring-[3px] focus:ring-signal/60" />
+        <Button type="submit" loading={busy} disabled={!url.trim()}>Check</Button>
+      </div>
+      {result && <p role="status" className={`mt-2 text-[13px] font-medium ${result.ok ? "text-mint" : "text-danger"}`}>{result.message}</p>}
+    </form>
   );
 }

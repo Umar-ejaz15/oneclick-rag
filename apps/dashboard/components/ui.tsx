@@ -372,3 +372,16 @@ export function change(now?: number, before?: number) {
   if (now === undefined || before === undefined || !before) return null;
   return (now - before) / before;
 }
+
+/** Hides choices most people never need. Defaults are already chosen for them */
+export function MoreOptions({ children, label = "More options", className, defaultOpen }: { children: ReactNode; label?: ReactNode; className?: string; defaultOpen?: boolean }) {
+  return (
+    <details className={cn("group rounded-[6px] border border-border", className)} open={defaultOpen}>
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-[13px] font-semibold text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 transition group-open:rotate-90" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+        {label}
+      </summary>
+      <div className="border-t border-border p-4">{children}</div>
+    </details>
+  );
+}

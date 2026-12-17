@@ -41,11 +41,16 @@ export const GET = handler(async (_req: Request, { params }: { params: Promise<{
       where a.project_id=$1 and a.role='assistant' and (not a.answered or a.rating=-1) order by a.created_at desc limit 8`,
     [id],
   );
+  const installed = await one<{ n: number }>(
+    "select count(*)::int as n from conversations where project_id=$1 and origin is not null and origin not like $2",
+    [id, `%${new URL(_req.url).host}%`],
+  );
   const steps = {
+    installed: (installed?.n ?? 0) > 0,
     knowledge: (totals?.ready_sources ?? 0) > 0,
     model: !!resolveLlmConfig(project.settings.llm),
     tried: (totals?.questions ?? 0) > 0,
-    styled: project.appearance.theme !== "signal" || Object.keys(project.appearance.themeOverrides ?? {}).length > 0 || project.appearance.suggestedQuestions.length > 0,
+    styled: project.appearance.theme !== "signal" || Object.keys(project.appearance.themeOverrides ?? {}).length > 0 || project.appearance.botName !== project.name,
   };
   return json({ totals, daily, strategies, unanswered, steps });
 });

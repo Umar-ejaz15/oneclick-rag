@@ -1,6 +1,7 @@
 import { q } from "@/lib/db";
 import { handler, HttpError, json, requireUser } from "@/lib/http";
 import { createProject } from "@/lib/projects";
+import { createSource } from "@/lib/sources";
 
 export const GET = handler(async () => {
   const user = await requireUser();
@@ -17,9 +18,26 @@ export const GET = handler(async () => {
 
 export const POST = handler(async (req: Request) => {
   const user = await requireUser();
-  const { name } = (await req.json()) as { name?: string };
-  const clean = String(name ?? "").trim().slice(0, 80);
-  if (!clean) throw new HttpError(400, "Give the project a name");
+  const body = (await req.json()) as { name?: string; website?: string };
+  // One box: a website address or a name. A website becomes the first knowledge source
+  let website = String(body.website ?? "").trim();
+  let name = String(body.name ?? "").trim();
+  if (!website && /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(name) && !/\s/.test(name)) {
+    website = name;
+    name = "";
+  }
+  if (website && !/^https?:\/\//i.test(website)) website = `https://${website}`;
+  let host = "";
+  if (website) {
+    try {
+      host = new URL(website).hostname.replace(/^www\./, "");
+    } catch {
+      throw new HttpError(400, "That website address doesn't look right");
+    }
+  }
+  const clean = (name || (host ? host.split(".")[0].replace(/^./, (c) => c.toUpperCase()) : "")).slice(0, 80);
+  if (!clean) throw new HttpError(400, "Type your website address or a name for the assistant");
   const project = await createProject(user.id, clean);
-  return json({ id: project.id });
+  if (website) await createSource(project, { type: "website", config: { url: website } });
+  return json({ id: project.id, website: website || null });
 });

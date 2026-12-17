@@ -12,7 +12,7 @@ type Stats = {
   daily: { day: string; questions: number }[];
   strategies: { strategy: string; n: number }[];
   unanswered: { question: string; created_at: string; conversation_id: string }[];
-  steps: { knowledge: boolean; model: boolean; tried: boolean; styled: boolean };
+  steps: { knowledge: boolean; model: boolean; tried: boolean; styled: boolean; installed: boolean };
 };
 
 export function Overview({ projectId, name }: { projectId: string; name: string }) {
@@ -22,10 +22,10 @@ export function Overview({ projectId, name }: { projectId: string; name: string 
   const t = data.totals;
   const helpful = t.up + t.down ? `${t.up + t.down} ratings` : "No ratings yet";
   const steps = [
-    { done: data.steps.knowledge, title: "Add knowledge", text: "Files, your website, an API or a database.", href: `${base}/knowledge` },
-    { done: data.steps.model, title: "Connect a model", text: "Gemini and Groq are free. Search works without one.", href: `${base}/settings#model` },
-    { done: data.steps.tried, title: "Ask it something", text: "Compare how each line answers.", href: `${base}/playground` },
-    { done: data.steps.styled, title: "Make it yours", text: "Theme, colours, starter questions.", href: `${base}/appearance` },
+    { done: data.steps.knowledge, title: "Add knowledge", text: "Your website, files, an API or a database.", href: `${base}/knowledge` },
+    { done: data.steps.tried, title: "Ask it something", text: "Check the answers and their sources.", href: `${base}/playground` },
+    { done: data.steps.styled, title: "Make it yours", text: "Theme, brand colour and name.", href: `${base}/appearance` },
+    { done: data.steps.installed, title: "Put it on your site", text: "One line of code, any website.", href: `${base}/install` },
   ];
   const next = steps.findIndex((s) => !s.done);
   const totalStrategies = data.strategies.reduce((n, s) => n + s.n, 0);
@@ -42,6 +42,12 @@ export function Overview({ projectId, name }: { projectId: string; name: string 
         }
       />
 
+      {!data.steps.model && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-amber/40 bg-amber-soft px-5 py-3 text-[14px]">
+          <span>No AI model is connected, so answers are quoted sentences. Add a key to get written answers.</span>
+          <Link href={`${base}/settings#model`} className="font-bold underline underline-offset-2">Connect a model</Link>
+        </div>
+      )}
       {next >= 0 && (
         <section className="mb-12" aria-labelledby="setup-h">
           <h2 id="setup-h" className="mb-5 text-[16px] font-bold">

@@ -30,11 +30,6 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      {mode === "signup" && (
-        <Field label="Your name" htmlFor="name">
-          <Input id="name" name="name" autoComplete="name" placeholder="Umer Ejaz" />
-        </Field>
-      )}
       <Field label="Email" htmlFor="email">
         <Input id="email" name="email" type="email" required autoComplete="email" placeholder="you@example.com" />
       </Field>

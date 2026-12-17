@@ -1,5 +1,6 @@
 import { one, q, toVector } from "../db";
 import type { Context, ProjectRow, Strategy } from "../types";
+import { contextWindow } from "../providers";
 import { embed } from "./embed";
 import { parseJsonLoose, type ChatMsg, type Llm } from "./llm";
 
@@ -271,6 +272,17 @@ export async function rewriteQuery(llm: Llm | null, question: string, history: C
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
+/**
+ * How much content Smart reads in full. Set by hand, or (0) sized from the model's context window:
+ * big enough to skip searching for most sites, small enough that answers start within a few seconds.
+ */
+export function fullContextBudget(project: ProjectRow, llm: Llm | null) {
+  const set = project.settings.retrieval.fullContextBudget;
+  if (set > 0) return set;
+  const w = contextWindow(llm?.model);
+  return w >= 1_000_000 ? 48_000 : w >= 128_000 ? 24_000 : 8_000;
+}
+
 export async function retrieve(
   project: ProjectRow,
   scope: Scope,
@@ -343,7 +355,7 @@ export async function retrieve(
 
   // Smart: pick by content size, available model and confidence
   if (!opts.llm) return runHybrid("No AI model is connected, so the fastest search strategy was used.");
-  if (size.tokens <= s.fullContextBudget)
+  if (size.tokens <= fullContextBudget(project, opts.llm))
     return runFull(`All content (about ${size.tokens.toLocaleString()} tokens) fits in the model, so nothing needed to be searched.`);
   if (size.sections <= 6000) return (await runTree(`Content is too large to read whole (${size.tokens.toLocaleString()} tokens), so the AI navigated its table of contents.`, true))!;
   return runHybrid(`Content has ${size.sections.toLocaleString()} sections, too many for an outline, so hybrid search was used.`);

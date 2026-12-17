@@ -2,7 +2,7 @@ import type { ThemeName, ThemeTokens } from "@oneclick-rag/react";
 
 export type Strategy = "smart" | "full-context" | "tree" | "hybrid" | "vector" | "keyword";
 
-export type LlmProvider = "default" | "openai" | "gemini" | "groq" | "openrouter" | "ollama" | "custom" | "none";
+export type LlmProvider = "default" | "deepseek" | "openai" | "gemini" | "groq" | "openrouter" | "ollama" | "custom" | "none";
 export type EmbeddingProvider = "local" | "openai-compatible" | "lite";
 
 export type ProjectSettings = {
@@ -11,7 +11,7 @@ export type ProjectSettings = {
   retrieval: {
     strategy: Strategy;
     topK: number;
-    /** Use full context when all content is below this many tokens */
+    /** Use full context when all content is below this many tokens. 0 = automatic, from the model's context window */
     fullContextBudget: number;
     /** Rewrite follow-up questions into standalone ones before searching */
     queryRewrite: boolean;
@@ -60,6 +60,8 @@ export type Appearance = {
   launcherLabel: string;
   showSources: boolean;
   showBranding: boolean;
+  /** Starter questions were written automatically from content */
+  autoSuggested?: boolean;
 };
 
 export const defaultSettings = (): ProjectSettings => ({
@@ -71,7 +73,7 @@ export const defaultSettings = (): ProjectSettings => ({
     apiKey: "",
     model: "",
   },
-  retrieval: { strategy: "smart", topK: 6, fullContextBudget: 24000, queryRewrite: true, aiSummaries: false },
+  retrieval: { strategy: "smart", topK: 6, fullContextBudget: 0, queryRewrite: true, aiSummaries: false },
   prompt: {
     instructions: "You are a friendly, concise assistant for this website. Answer in the same language the user writes in.",
     strict: true,

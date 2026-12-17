@@ -17,7 +17,7 @@ export function resolveLlmConfig(s: ProjectSettings["llm"]) {
     const baseUrl = process.env.LLM_BASE_URL;
     const model = process.env.LLM_MODEL;
     if (!baseUrl || !model) return null;
-    return { baseUrl, model, apiKey: process.env.LLM_API_KEY || "none", temperature: s.temperature, label: `${model} (from .env)` };
+    return { baseUrl, model, apiKey: process.env.LLM_API_KEY || "none", temperature: s.temperature, label: `${model} (server default)` };
   }
   const preset = s.provider !== "custom" ? PROVIDERS[s.provider] : undefined;
   const baseUrl = s.baseUrl || preset?.baseUrl;

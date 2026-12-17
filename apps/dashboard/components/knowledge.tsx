@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import { api, fmt, timeAgo, useApi } from "@/lib/client";
 import type { SourceRow } from "@/lib/types";
 import { SavedAnswers } from "./saved-answers";
-import { Badge, Button, cn, Empty, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Switch, Tabs, Textarea } from "./ui";
+import { Badge, Button, cn, Empty, Field, Input, Modal, MoreOptions, PageHeader, Segmented, Select, Spinner, Tabs, Textarea } from "./ui";
 
 type Tab = "files" | "website" | "text" | "api" | "database";
 
@@ -45,12 +45,12 @@ function SourcesView({ projectId }: { projectId: string }) {
   const base = `/api/projects/${projectId}`;
   const busy = (d: { sources: SourceRow[] }) => d.sources.some((s) => s.status === "queued" || s.status === "processing");
   const { data, loading, refresh } = useApi<{ sources: SourceRow[] }>(`${base}/sources`, { poll: busy, interval: 1500 });
-  const { data: proj } = useApi<{ project: { settings: { retrieval: { fullContextBudget: number; strategy: string } } } }>(base);
+  const { data: proj } = useApi<{ resolved: { fullContextBudget: number } }>(base);
   const [tab, setTab] = useState<Tab>("files");
   const [tree, setTree] = useState<SourceRow | null>(null);
   const sources = data?.sources ?? [];
   const tokens = sources.reduce((n, s) => n + (s.token_count || 0), 0);
-  const budget = proj?.project.settings.retrieval.fullContextBudget ?? 24000;
+  const budget = proj?.resolved.fullContextBudget ?? 24000;
 
   const add = async (body: unknown) => {
     await api(`${base}/sources`, { method: "POST", json: body });
@@ -157,7 +157,7 @@ function SourceItem({ s, base, onChange, onTree }: { s: SourceRow; base: string;
               s.progress ?? "Working"
             ) : (
               <>
-                {fmt(s.doc_count)} {s.doc_count === 1 ? "document" : "documents"}, {fmt(s.section_count)} sections, {fmt(s.chunk_count)} passages
+                {fmt(s.doc_count)} {s.doc_count === 1 ? "document" : "documents"}, {fmt(s.section_count)} {s.section_count === 1 ? "section" : "sections"}, {fmt(s.chunk_count)} {s.chunk_count === 1 ? "passage" : "passages"}
                 <span className="text-muted-foreground/60"> · </span>synced {timeAgo(s.last_synced_at)}
               </>
             )}
@@ -264,57 +264,51 @@ function useSubmit(onAdd: (b: unknown) => Promise<void>) {
 function WebsiteForm({ onAdd }: { onAdd: (b: unknown) => Promise<void> }) {
   const { busy, run } = useSubmit(onAdd);
   const [url, setUrl] = useState("");
-  const [max, setMax] = useState(25);
-  const [path, setPath] = useState("");
+  const [max, setMax] = useState(0);
   const [interval, setInterval] = useState(1440);
   return (
     <form
-      className="grid gap-4 md:grid-cols-[2fr_1fr_1fr]"
+      className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        run({ type: "website", config: { url, maxPages: max, includePath: path }, syncIntervalMinutes: interval }, () => setUrl(""));
+        const full = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+        run({ type: "website", config: { url: full, ...(max ? { maxPages: max } : {}) }, syncIntervalMinutes: interval }, () => setUrl(""));
       }}
     >
-      <Field label="Website address" htmlFor="wurl" hint="We follow links on the same site and read sitemap.xml if there is one. Menus and footers are skipped.">
-        <Input id="wurl" required type="url" placeholder="https://yourstore.com" value={url} onChange={(e) => setUrl(e.target.value)} />
+      <Field label="Website address" htmlFor="wurl" hint="We read the sitemap and follow links on the same site, skipping menus and footers. Give a deeper address like yoursite.com/docs to read only that part.">
+        <div className="flex gap-2">
+          <Input id="wurl" required placeholder="yourstore.com" value={url} onChange={(e) => setUrl(e.target.value.trim())} />
+          <Button type="submit" variant="primary" loading={busy}>Add website</Button>
+        </div>
       </Field>
-      <Field label="Page limit" htmlFor="wmax">
-        <Input id="wmax" type="number" min={1} max={500} value={max} onChange={(e) => setMax(Number(e.target.value))} />
-      </Field>
-      <Field label="Keep it fresh" htmlFor="wint">
-        <Select id="wint" value={interval} onChange={(e) => setInterval(Number(e.target.value))}>
-          {INTERVALS.map((i) => <option key={i.v} value={i.v}>{i.v ? `Re-sync ${i.l.toLowerCase()}` : "Don't re-sync"}</option>)}
-        </Select>
-      </Field>
-      <Field label="Only pages under this path (optional)" htmlFor="wpath" className="md:col-span-2">
-        <Input id="wpath" placeholder="/docs" value={path} onChange={(e) => setPath(e.target.value)} />
-      </Field>
-      <div className="flex items-end justify-end">
-        <Button type="submit" variant="primary" loading={busy}>Add website</Button>
-      </div>
+      <MoreOptions label="Page limit and re-sync">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Page limit" htmlFor="wmax" hint="Leave empty for automatic (100 pages, 40 on Vercel).">
+            <Input id="wmax" type="number" min={1} max={500} placeholder="Automatic" value={max || ""} onChange={(e) => setMax(Number(e.target.value))} />
+          </Field>
+          <Field label="Re-sync" htmlFor="wint" hint="Only changed pages are re-indexed.">
+            <Select id="wint" value={interval} onChange={(e) => setInterval(Number(e.target.value))}>
+              {INTERVALS.map((i) => <option key={i.v} value={i.v}>{i.v ? i.l : "Never"}</option>)}
+            </Select>
+          </Field>
+        </div>
+      </MoreOptions>
     </form>
   );
 }
 
 function TextForm({ onAdd }: { onAdd: (b: unknown) => Promise<void> }) {
   const { busy, run } = useSubmit(onAdd);
-  const [name, setName] = useState("");
   const [text, setText] = useState("");
   return (
     <form
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        run({ type: "text", name, config: { text } }, () => {
-          setName("");
-          setText("");
-        });
+        run({ type: "text", config: { text } }, () => setText(""));
       }}
     >
-      <Field label="Title" htmlFor="tname">
-        <Input id="tname" placeholder="Opening hours and contact" value={name} onChange={(e) => setName(e.target.value)} />
-      </Field>
-      <Field label="Content" htmlFor="ttext" hint="Markdown headings (## Returns) become sections the AI can navigate.">
+      <Field label="Content" htmlFor="ttext" hint="Paste anything: FAQs, policies, opening hours. Headings (## Returns) become sections; the first line becomes the title.">
         <Textarea id="ttext" required rows={7} placeholder={"## Opening hours\nMonday to Saturday, 9am to 9pm.\n\n## Contact\nWhatsApp 0300 1234567"} value={text} onChange={(e) => setText(e.target.value)} />
       </Field>
       <div className="flex justify-end">
@@ -327,99 +321,94 @@ function TextForm({ onAdd }: { onAdd: (b: unknown) => Promise<void> }) {
 function ApiForm({ onAdd }: { onAdd: (b: unknown) => Promise<void> }) {
   const { busy, run } = useSubmit(onAdd);
   const [c, setC] = useState({ url: "", dataPath: "", idField: "", urlTemplate: "", authHeader: "", excludeFields: "" });
-  const [interval, setInterval] = useState(60);
+  const [interval, setInterval] = useState(1440);
   const set = (k: keyof typeof c) => (e: React.ChangeEvent<HTMLInputElement>) => setC({ ...c, [k]: e.target.value });
   return (
     <form
-      className="grid gap-4 md:grid-cols-2"
+      className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
         run({ type: "api", config: c, syncIntervalMinutes: interval }, () => setC({ ...c, url: "" }));
       }}
     >
-      <Field label="Endpoint" htmlFor="aurl" hint="Any URL that returns a list of records as JSON. Each record becomes a document." className="md:col-span-2">
-        <Input id="aurl" required type="url" placeholder="https://yourapp.com/api/products" value={c.url} onChange={set("url")} />
+      <Field label="Endpoint" htmlFor="aurl" hint="Any URL that returns JSON records (products, FAQs, listings). We find the list, the ID and the link fields automatically.">
+        <div className="flex gap-2">
+          <Input id="aurl" required type="url" placeholder="https://yourapp.com/api/products" value={c.url} onChange={set("url")} />
+          <Button type="submit" variant="primary" loading={busy}>Connect</Button>
+        </div>
       </Field>
-      <Field label="Data path (optional)" htmlFor="apath" hint="Where the list sits in the response, like data.items. Found automatically when empty.">
-        <Input id="apath" placeholder="data.items" value={c.dataPath} onChange={set("dataPath")} />
-      </Field>
-      <Field label="ID field (optional)" htmlFor="aid" hint="Used to spot changed and deleted records between syncs.">
-        <Input id="aid" placeholder="id" value={c.idField} onChange={set("idField")} />
-      </Field>
-      <Field label="Link for each record (optional)" htmlFor="atpl" hint="Use {field} placeholders. Shown as the source link in answers.">
-        <Input id="atpl" placeholder="https://yourapp.com/products/{slug}" value={c.urlTemplate} onChange={set("urlTemplate")} />
-      </Field>
-      <Field label="Authorization header (optional)" htmlFor="aauth">
-        <Input id="aauth" placeholder="Bearer eyJ..." value={c.authHeader} onChange={set("authHeader")} />
-      </Field>
-      <Field label="Fields to leave out (optional)" htmlFor="aex" hint="Comma separated. Password, token and card fields are always left out.">
-        <Input id="aex" placeholder="internal_notes, cost_price" value={c.excludeFields} onChange={set("excludeFields")} />
-      </Field>
-      <Field label="Keep it fresh" htmlFor="aint">
-        <Select id="aint" value={interval} onChange={(e) => setInterval(Number(e.target.value))}>
-          {INTERVALS.map((i) => <option key={i.v} value={i.v}>{i.v ? `Re-sync ${i.l.toLowerCase()}` : "Don't re-sync"}</option>)}
-        </Select>
-      </Field>
-      <div className="flex items-end justify-end md:col-span-2">
-        <Button type="submit" variant="primary" loading={busy}>Connect API</Button>
-      </div>
+      <MoreOptions label="Login, fields and re-sync">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Authorization header" htmlFor="aauth" hint="For private APIs.">
+            <Input id="aauth" placeholder="Bearer eyJ..." value={c.authHeader} onChange={set("authHeader")} />
+          </Field>
+          <Field label="Re-sync" htmlFor="aint">
+            <Select id="aint" value={interval} onChange={(e) => setInterval(Number(e.target.value))}>
+              {INTERVALS.map((i) => <option key={i.v} value={i.v}>{i.v ? i.l : "Never"}</option>)}
+            </Select>
+          </Field>
+          <Field label="Data path" htmlFor="apath" hint="Where the list is, like data.items. Found automatically.">
+            <Input id="apath" placeholder="Automatic" value={c.dataPath} onChange={set("dataPath")} />
+          </Field>
+          <Field label="ID field" htmlFor="aid" hint="Spots changed and deleted records.">
+            <Input id="aid" placeholder="Automatic" value={c.idField} onChange={set("idField")} />
+          </Field>
+          <Field label="Link for each record" htmlFor="atpl" hint="Use {field} placeholders.">
+            <Input id="atpl" placeholder="https://yourapp.com/products/{slug}" value={c.urlTemplate} onChange={set("urlTemplate")} />
+          </Field>
+          <Field label="Fields to leave out" htmlFor="aex" hint="Passwords, tokens and card numbers are always left out.">
+            <Input id="aex" placeholder="internal_notes, cost_price" value={c.excludeFields} onChange={set("excludeFields")} />
+          </Field>
+        </div>
+      </MoreOptions>
     </form>
   );
 }
 
 function DatabaseForm({ onAdd }: { onAdd: (b: unknown) => Promise<void> }) {
   const { busy, run } = useSubmit(onAdd);
-  const [kind, setKind] = useState<"postgres" | "mysql" | "mongodb">("postgres");
-  const [c, setC] = useState({ connectionString: "", tables: "", database: "", maxRows: 2000, excludeFields: "", urlTemplate: "", ssl: false });
-  const [interval, setInterval] = useState(60);
-  const placeholder = {
-    postgres: "postgres://user:password@localhost:5432/shop",
-    mysql: "mysql://user:password@localhost:3306/shop",
-    mongodb: "mongodb://localhost:27017/shop",
-  }[kind];
+  const [c, setC] = useState({ connectionString: "", tables: "", maxRows: 2000, excludeFields: "", urlTemplate: "" });
+  const [interval, setInterval] = useState(1440);
+  const kind = /^mongodb/i.test(c.connectionString) ? "MongoDB" : /^(mysql|mariadb)/i.test(c.connectionString) ? "MySQL" : /^postgres/i.test(c.connectionString) ? "PostgreSQL" : null;
   return (
     <form
-      className="grid gap-4 md:grid-cols-2"
+      className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        run({ type: kind, config: c, syncIntervalMinutes: interval }, () => setC({ ...c, connectionString: "" }));
+        run({ type: "database", config: c, syncIntervalMinutes: interval }, () => setC({ ...c, connectionString: "" }));
       }}
     >
-      <Field label="Database" htmlFor="dkind">
-        <Select id="dkind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
-          <option value="postgres">PostgreSQL (also Supabase, Neon)</option>
-          <option value="mysql">MySQL or MariaDB</option>
-          <option value="mongodb">MongoDB (also Atlas)</option>
-        </Select>
-      </Field>
-      <Field label="Keep it fresh" htmlFor="dint" hint="Only changed rows are re-indexed.">
-        <Select id="dint" value={interval} onChange={(e) => setInterval(Number(e.target.value))}>
-          {INTERVALS.map((i) => <option key={i.v} value={i.v}>{i.v ? `Re-sync ${i.l.toLowerCase()}` : "Don't re-sync"}</option>)}
-        </Select>
-      </Field>
-      <Field label="Connection string" htmlFor="dconn" hint="Use a read-only database user. The password is stored on your server and never sent to the browser." className="md:col-span-2">
-        <Input id="dconn" required placeholder={placeholder} value={c.connectionString} onChange={(e) => setC({ ...c, connectionString: e.target.value })} className="font-mono text-[13px]" />
-      </Field>
-      <Field label={kind === "mongodb" ? "Collections (optional)" : "Tables (optional)"} htmlFor="dtables" hint="Comma separated. Leave empty to read all of them.">
-        <Input id="dtables" placeholder={kind === "mongodb" ? "products, faqs" : "products, faqs"} value={c.tables} onChange={(e) => setC({ ...c, tables: e.target.value })} />
-      </Field>
-      <Field label="Rows per table" htmlFor="drows">
-        <Input id="drows" type="number" min={1} max={50000} value={c.maxRows} onChange={(e) => setC({ ...c, maxRows: Number(e.target.value) })} />
-      </Field>
-      <Field label="Columns to leave out (optional)" htmlFor="dex" hint="Password, token and card columns are always left out.">
-        <Input id="dex" placeholder="cost_price, internal_notes" value={c.excludeFields} onChange={(e) => setC({ ...c, excludeFields: e.target.value })} />
-      </Field>
-      <Field label="Link for each row (optional)" htmlFor="dtpl">
-        <Input id="dtpl" placeholder="https://shop.com/products/{slug}" value={c.urlTemplate} onChange={(e) => setC({ ...c, urlTemplate: e.target.value })} />
-      </Field>
-      {kind === "postgres" && (
-        <div className="md:col-span-2">
-          <Switch checked={c.ssl} onChange={(v) => setC({ ...c, ssl: v })} label="Use SSL" description="Needed for most hosted databases such as Supabase and Neon." />
+      <Field
+        label={<>Connection string {kind && <Badge className="ml-1.5" tone="ready">{kind}</Badge>}</>}
+        htmlFor="dconn"
+        hint="PostgreSQL (Supabase, Neon), MySQL or MongoDB, detected from the address. Use a read-only user; the password stays on your server. Every table is read unless you pick some."
+      >
+        <div className="flex gap-2">
+          <Input id="dconn" required placeholder="postgres://reader:password@host:5432/shop" value={c.connectionString} onChange={(e) => setC({ ...c, connectionString: e.target.value.trim() })} className="font-mono text-[13px]" />
+          <Button type="submit" variant="primary" loading={busy}>Connect</Button>
         </div>
-      )}
-      <div className="flex justify-end md:col-span-2">
-        <Button type="submit" variant="primary" loading={busy}>Connect database</Button>
-      </div>
+      </Field>
+      <MoreOptions label="Tables, columns and re-sync">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={kind === "MongoDB" ? "Collections" : "Tables"} htmlFor="dtables" hint="Comma separated. Empty reads all (up to 30).">
+            <Input id="dtables" placeholder="products, faqs" value={c.tables} onChange={(e) => setC({ ...c, tables: e.target.value })} />
+          </Field>
+          <Field label="Rows per table" htmlFor="drows">
+            <Input id="drows" type="number" min={1} max={50000} value={c.maxRows} onChange={(e) => setC({ ...c, maxRows: Number(e.target.value) })} />
+          </Field>
+          <Field label="Columns to leave out" htmlFor="dex" hint="Password, token and card columns are always left out.">
+            <Input id="dex" placeholder="cost_price, internal_notes" value={c.excludeFields} onChange={(e) => setC({ ...c, excludeFields: e.target.value })} />
+          </Field>
+          <Field label="Link for each row" htmlFor="dtpl">
+            <Input id="dtpl" placeholder="https://shop.com/products/{slug}" value={c.urlTemplate} onChange={(e) => setC({ ...c, urlTemplate: e.target.value })} />
+          </Field>
+          <Field label="Re-sync" htmlFor="dint" hint="Only changed rows are re-indexed.">
+            <Select id="dint" value={interval} onChange={(e) => setInterval(Number(e.target.value))}>
+              {INTERVALS.map((i) => <option key={i.v} value={i.v}>{i.v ? i.l : "Never"}</option>)}
+            </Select>
+          </Field>
+        </div>
+      </MoreOptions>
     </form>
   );
 }

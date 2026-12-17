@@ -29,7 +29,7 @@ export const POST = handler(async (req: Request, { params }: Ctx) => {
     }
     return json({ ids, errors });
   }
-  const body = (await req.json()) as { type: SourceType; name?: string; config: Record<string, unknown>; syncIntervalMinutes?: number };
+  const body = (await req.json()) as { type: SourceType | "database"; name?: string; config: Record<string, unknown>; syncIntervalMinutes?: number };
   const id = await createSource(project, body);
   return json({ id });
 });
