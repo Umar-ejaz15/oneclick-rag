@@ -20,3 +20,6 @@ export const POST = publicHandler(async (req) => {
   if (src?.status !== "ready") throw new HttpError(422, src?.error || "The file couldn't be read");
   return Response.json({ name: (file as File).name, chunks: src.chunk_count });
 });
+
+/** Indexing runs after the response; give it time on serverless hosts */
+export const maxDuration = 300;

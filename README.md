@@ -45,6 +45,24 @@ npm run dev:all
 
 4. In the dashboard, add `http://localhost:3001` as a **Website** source and `http://localhost:3001/api/products` as a **JSON API** source. Then open http://localhost:3001 and use the chat bubble.
 
+### Neon and Vercel
+
+The app talks to Neon through Neon's serverless driver (`@neondatabase/serverless`, queries over HTTPS) whenever `DATABASE_URL` points at `*.neon.tech`. Put the pooled connection string in `apps/dashboard/.env.local`:
+
+```
+DATABASE_URL=postgresql://...-pooler...neon.tech/neondb?sslmode=require
+```
+
+Tables and the pgvector extension are created on first start. With a hosted database, new projects use the **Lite** search model by default, because the local model's runtime (about 290 MB) is over Vercel's function size limit. For better search on Vercel, choose an embedding API in Settings instead.
+
+Deploying the dashboard to Vercel:
+
+1. Push the repo to GitHub and import it in Vercel. Set **Root Directory** to `apps/dashboard` (the included `vercel.json` installs from the repo root so the chat package gets built).
+2. Add environment variables: `DATABASE_URL` (Neon pooled string), `AUTH_SECRET` (any long random string), `COOKIE_SECURE=1`, `CRON_SECRET` (any random string), and optionally `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`.
+3. Deploy. Indexing runs after each request with `after()`, and a daily Vercel Cron job calls `/api/cron/sync` for auto re-sync (Vercel's Hobby plan allows one cron run per day).
+
+Vercel limits to know: request bodies are capped at 4.5 MB, so larger uploads need a long-running host (Railway, Render, a VPS), and very large website or database syncs can hit the 300-second function limit.
+
 ### Production
 
 ```bash

@@ -17,7 +17,8 @@ export async function boot() {
   try {
     await seedGuide();
     await resumePending();
-    setInterval(() => void runDueSyncs().catch((e) => console.error("[oneclick-rag] sync check failed", e)), 60_000).unref?.();
+    // Long-running servers check for due syncs every minute; on Vercel a cron job calls /api/cron/sync instead
+    if (!process.env.VERCEL) setInterval(() => void runDueSyncs().catch((e) => console.error("[oneclick-rag] sync check failed", e)), 60_000).unref?.();
     console.log("[oneclick-rag] ready");
   } catch (e) {
     console.error("[oneclick-rag] startup failed", e);
@@ -30,6 +31,7 @@ async function seedGuide() {
   if (await one("select id from projects where id=$1", [GUIDE_PROJECT_ID])) return;
   await q("insert into users (id, email, name, password_hash) values ('usr_system','system@oneclick.local','OneClick','!') on conflict do nothing");
   await createProject("usr_system", "OneClick RAG", {
+    settings: { embeddings: { provider: "lite", baseUrl: "", apiKey: "", model: "" } },
     id: GUIDE_PROJECT_ID,
     publicKey: GUIDE_PUBLIC_KEY,
     appearance: {

@@ -36,3 +36,6 @@ export const POST = handler(async (req: Request, { params }: { params: Promise<{
   );
   return json({ results, model: llm?.label ?? null });
 });
+
+/** Indexing runs after the response; give it time on serverless hosts */
+export const maxDuration = 300;

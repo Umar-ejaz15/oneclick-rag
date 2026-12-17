@@ -40,7 +40,13 @@ export type Appearance = {
 
 export const defaultSettings = (): ProjectSettings => ({
   llm: { provider: "default", baseUrl: "", apiKey: "", model: "", temperature: 0.2 },
-  embeddings: { provider: "local", baseUrl: "", apiKey: "", model: "" },
+  embeddings: {
+    // With a hosted database (Neon, Vercel) default to Lite: the local model is too big for serverless functions
+    provider: (process.env.DEFAULT_EMBEDDINGS as EmbeddingProvider | undefined) ?? (process.env.DATABASE_URL ? "lite" : "local"),
+    baseUrl: "",
+    apiKey: "",
+    model: "",
+  },
   retrieval: { strategy: "smart", topK: 6, fullContextBudget: 24000, queryRewrite: true, aiSummaries: false },
   prompt: {
     instructions: "You are a friendly, concise assistant for this website. Answer in the same language the user writes in.",
@@ -97,6 +103,7 @@ export type SourceRow = {
   type: SourceType;
   name: string;
   config: Record<string, unknown>;
+  file_b64?: string | null;
   status: "queued" | "processing" | "ready" | "error";
   error: string | null;
   progress: string | null;

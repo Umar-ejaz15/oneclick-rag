@@ -36,3 +36,6 @@ export const DELETE = handler(async (_req: Request, { params }: Ctx) => {
   await q("delete from chunks where project_id=$1", [project.id]);
   return json({ ok: true });
 });
+
+/** Indexing runs after the response; give it time on serverless hosts */
+export const maxDuration = 300;

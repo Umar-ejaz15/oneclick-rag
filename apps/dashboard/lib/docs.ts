@@ -241,7 +241,9 @@ Put these in apps/dashboard/.env.local. All are optional.
 | Variable | What it does |
 |---|---|
 | LLM_BASE_URL, LLM_API_KEY, LLM_MODEL | A default AI model for every project |
-| DATABASE_URL | Use a hosted Postgres with pgvector instead of the built-in one |
+| DATABASE_URL | Use a hosted Postgres with pgvector instead of the built-in one. Neon addresses use Neon's HTTPS driver automatically |
+| DEFAULT_EMBEDDINGS | local or lite: the search model new projects start with (lite by default with a hosted database) |
+| CRON_SECRET | Protects /api/cron/sync, which Vercel Cron calls for auto re-sync |
 | DATA_DIR | Where the built-in database, uploads and search model live |
 | AUTH_SECRET | Signs login sessions; generated automatically if missing |
 | COOKIE_SECURE | Set to 1 when the dashboard is served over https |

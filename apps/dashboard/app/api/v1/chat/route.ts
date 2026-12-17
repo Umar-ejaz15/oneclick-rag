@@ -33,3 +33,6 @@ export const POST = publicHandler(async (req) => {
     headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache, no-transform", connection: "keep-alive", "x-accel-buffering": "no" },
   });
 });
+
+/** Indexing runs after the response; give it time on serverless hosts */
+export const maxDuration = 300;

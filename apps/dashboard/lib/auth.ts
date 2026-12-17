@@ -3,12 +3,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
-import { DATA_DIR, one } from "./db";
+import { DATA_DIR, derivedSecret, one } from "./db";
 
 export const SESSION_COOKIE = "ocr_session";
 
 function secret() {
-  let s = process.env.AUTH_SECRET;
+  let s = process.env.AUTH_SECRET || (process.env.VERCEL ? derivedSecret() : null) || undefined;
   if (!s) {
     const file = path.join(DATA_DIR, ".secret");
     fs.mkdirSync(DATA_DIR, { recursive: true });

@@ -16,14 +16,16 @@ export async function saveUpload(project: ProjectRow, file: File, opts: { conver
   if (!FILE_EXT.test(file.name)) throw new HttpError(415, `${file.name}: use PDF, Word (.docx), Markdown, text, HTML, CSV or JSON`);
   const id = newId("src");
   const storedName = file.name.replace(/[^\w.\- ]+/g, "_").slice(-120);
+  const bytes = Buffer.from(await file.arrayBuffer());
   await fs.mkdir(uploadDir(id), { recursive: true });
-  await fs.writeFile(path.join(uploadDir(id), storedName), Buffer.from(await file.arrayBuffer()));
-  await q("insert into sources (id, project_id, conversation_id, type, name, config) values ($1,$2,$3,'file',$4,$5)", [
+  await fs.writeFile(path.join(uploadDir(id), storedName), bytes);
+  await q("insert into sources (id, project_id, conversation_id, type, name, config, file_b64) values ($1,$2,$3,'file',$4,$5,$6)", [
     id,
     project.id,
     opts.conversationId ?? null,
     file.name,
     JSON.stringify({ fileName: file.name, storedName, size: file.size }),
+    bytes.toString("base64"),
   ]);
   if (opts.wait) await processSource(id);
   else await enqueue(id);

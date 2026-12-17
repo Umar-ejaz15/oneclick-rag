@@ -33,3 +33,6 @@ export const POST = handler(async (req: Request, { params }: Ctx) => {
   const id = await createSource(project, body);
   return json({ id });
 });
+
+/** Indexing runs after the response; give it time on serverless hosts */
+export const maxDuration = 300;

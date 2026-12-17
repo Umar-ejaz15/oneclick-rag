@@ -66,6 +66,7 @@ create table if not exists sources (
   chunk_count int not null default 0,
   token_count int not null default 0,
   sync_interval_minutes int not null default 0,
+  file_b64 text,
   last_synced_at timestamptz,
   next_sync_at timestamptz,
   created_at timestamptz not null default now()
@@ -120,4 +121,7 @@ create table if not exists chunks (
 );
 create index if not exists chunks_project on chunks(project_id);
 create index if not exists chunks_tsv on chunks using gin(tsv);
+
+-- Added in 1.2: keep uploaded files in the database so they survive hosts without a disk
+alter table sources add column if not exists file_b64 text;
 `;

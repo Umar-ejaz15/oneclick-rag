@@ -16,7 +16,13 @@ const queue: QueueState = (g.__ocrQueue ??= { pending: new Map(), running: false
 export async function enqueue(sourceId: string, force = false) {
   queue.pending.set(sourceId, force || queue.pending.get(sourceId) === true);
   await q("update sources set status='queued', error=null, progress='Waiting in queue' where id=$1 and status <> 'processing'", [sourceId]);
-  void drain();
+  try {
+    const { after } = await import("next/server");
+    after(() => drain());
+  } catch {
+    // Outside a request (server start-up): just run it
+    void drain();
+  }
 }
 
 async function drain() {
@@ -204,7 +210,8 @@ export async function reindexProject(projectId: string) {
 
 /** On server start: pick up anything that was interrupted */
 export async function resumePending() {
-  await q("update sources set status='queued' where status='processing'");
+  // A source stuck in "processing" for 15 minutes lost its worker (restart or function timeout)
+  await q("update sources set status='queued' where status='processing' and (last_synced_at is null or last_synced_at < now() - interval '15 minutes')");
   const rows = await q<{ id: string }>("select id from sources where status='queued' order by created_at");
   for (const r of rows) await enqueue(r.id);
 }

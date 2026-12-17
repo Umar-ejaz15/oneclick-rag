@@ -20,3 +20,6 @@ export const POST = publicHandler(async (req) => {
   for (const r of rows) await enqueue(r.id);
   return Response.json({ queued: rows.map((r) => r.id) });
 });
+
+/** Indexing runs after the response; give it time on serverless hosts */
+export const maxDuration = 300;

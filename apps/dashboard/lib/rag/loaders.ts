@@ -33,7 +33,11 @@ export async function loadSource(source: SourceRow, report: Report): Promise<Par
 
 async function loadFile(source: SourceRow): Promise<ParsedDoc[]> {
   const c = source.config as { fileName: string; storedName: string };
-  const buf = await fs.readFile(path.join(uploadDir(source.id), c.storedName));
+  // Disk first; the database copy covers hosts whose disk is wiped (Vercel)
+  const buf = await fs.readFile(path.join(uploadDir(source.id), c.storedName)).catch(() => {
+    if (source.file_b64) return Buffer.from(source.file_b64, "base64");
+    throw new Error("The uploaded file is missing. Upload it again.");
+  });
   return parseFileBuffer(buf, c.fileName);
 }
 

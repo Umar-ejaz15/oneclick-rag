@@ -41,3 +41,6 @@ export const DELETE = handler(async (_req: Request, ctx: Ctx) => {
   await fs.rm(uploadDir(source.id), { recursive: true, force: true }).catch(() => {});
   return json({ ok: true });
 });
+
+/** Indexing runs after the response; give it time on serverless hosts */
+export const maxDuration = 300;

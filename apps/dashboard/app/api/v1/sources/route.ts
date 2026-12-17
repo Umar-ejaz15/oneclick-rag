@@ -23,3 +23,6 @@ export const POST = publicHandler(async (req) => {
   const body = (await req.json()) as { type: SourceType; name?: string; config: Record<string, unknown>; syncIntervalMinutes?: number };
   return Response.json({ id: await createSource(project, body) });
 });
+
+/** Indexing runs after the response; give it time on serverless hosts */
+export const maxDuration = 300;
