@@ -1,3 +1,4 @@
+import { redactText } from "../features/pii";
 import { one, q, toVector } from "../db";
 import { estimateTokens, newId, sha1 } from "../ids";
 import { getProject } from "../projects";
@@ -98,7 +99,7 @@ export async function processSource(sourceId: string, force = false) {
 
 type FlatSection = { id: string; parentId: string | null; path: string; title: string; content: string; depth: number; position: number; tokens: number };
 
-function flatten(doc: ParsedDoc): FlatSection[] {
+function flatten(doc: ParsedDoc, clean: (t: string) => string = (t) => t): FlatSection[] {
   const out: FlatSection[] = [];
   let pos = 0;
   const walk = (nodes: TreeNode[], parentId: string | null, trail: string[], depth: number) => {
@@ -107,7 +108,8 @@ function flatten(doc: ParsedDoc): FlatSection[] {
       const id = newId("sec");
       const title = n.title.trim() || "Untitled section";
       const p = [...trail, title];
-      out.push({ id, parentId, path: p.join(" > "), title, content: n.content, depth, position: pos++, tokens: estimateTokens(n.content) });
+      const content = clean(n.content);
+      out.push({ id, parentId, path: p.join(" > "), title, content, depth, position: pos++, tokens: estimateTokens(content) });
       walk(n.children, id, p, depth + 1);
     }
   };
@@ -145,7 +147,7 @@ async function aiSummaries(llm: Llm, docTitle: string, secs: FlatSection[]): Pro
 }
 
 async function indexDocument(project: ProjectRow, source: SourceRow, doc: ParsedDoc, hash: string, llm: Llm | null) {
-  const secs = flatten(doc);
+  const secs = flatten(doc, project.settings.privacy?.redactPii ? redactText : undefined);
   const docId = newId("doc");
   const tokens = secs.reduce((n, s) => n + s.tokens, 0);
   await q(
@@ -206,6 +208,13 @@ export async function reindexProject(projectId: string) {
   await q("update projects set embedding_key=$2 where id=$1", [projectId, embeddingKey(project.settings.embeddings)]);
   const sources = await q<{ id: string }>("select id from sources where project_id=$1", [projectId]);
   for (const s of sources) await enqueue(s.id, true);
+  // Saved Q&A answers live in the same embedding space
+  await q("update qa_pairs set embedding=null where project_id=$1", [projectId]);
+  const pairs = await q<{ id: string; question: string }>("select id, question from qa_pairs where project_id=$1", [projectId]);
+  if (pairs.length) {
+    const vecs = await embed(pairs.map((p) => p.question), project.settings.embeddings).catch(() => []);
+    for (let i = 0; i < vecs.length; i++) await q("update qa_pairs set embedding=$2 where id=$1", [pairs[i].id, toVector(vecs[i])]);
+  }
 }
 
 /** On server start: pick up anything that was interrupted */

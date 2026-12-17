@@ -51,7 +51,7 @@ export type ChatSource = {
   section?: string | null;
 };
 
-export type RetrievalStrategy = "smart" | "full-context" | "tree" | "hybrid" | "vector" | "keyword" | "none";
+export type RetrievalStrategy = "smart" | "qa" | "full-context" | "tree" | "hybrid" | "vector" | "keyword" | "none";
 
 export type RetrievalInfo = {
   strategy: RetrievalStrategy;
@@ -62,7 +62,14 @@ export type RetrievalInfo = {
 
 export type ChatMessage = {
   id: string;
-  role: "user" | "assistant" | "system";
+  /** "agent" is a person from your team replying from the dashboard Inbox */
+  role: "user" | "assistant" | "agent" | "system";
+  /** Name of the team member, for agent messages */
+  author?: string;
+  /** 0..1, share of the answer backed by its sources */
+  grounding?: number | null;
+  /** The answer couldn't be found: offer a person */
+  offerHandoff?: boolean;
   content: string;
   sources?: ChatSource[];
   retrieval?: RetrievalInfo;
@@ -90,7 +97,16 @@ export type WidgetConfig = {
   allowUploads: boolean;
   showBranding: boolean;
   launcherLabel?: string | null;
+  /** Contact form, set on the dashboard Settings page */
+  leads?: LeadConfig | null;
+  /** Shown when "Talk to a person" is on */
+  handoff?: { label: string } | null;
 };
+
+export type LeadConfig = { mode: "before" | "after" | "fallback"; title: string; description: string; askName: boolean; askPhone: boolean };
+export type LeadInput = { name?: string; email: string; phone?: string; note?: string };
+/** bot: AI answers. handoff: waiting for a person. human: a person is replying. resolved: closed by your team */
+export type ConversationStatus = "bot" | "handoff" | "human" | "resolved";
 
 export type Slot =
   | "root"
@@ -109,7 +125,9 @@ export type Slot =
   | "composer"
   | "input"
   | "sendButton"
-  | "footer";
+  | "footer"
+  | "leadForm"
+  | "handoffBar";
 
 export type ChatController = {
   messages: ChatMessage[];
@@ -123,10 +141,30 @@ export type ChatController = {
   rate: (messageId: string, rating: -1 | 0 | 1) => Promise<void>;
   uploadFile: (file: File) => Promise<void>;
   isUploading: boolean;
+  /** Who is answering this conversation */
+  conversationStatus: ConversationStatus;
+  /** Ask for a person (needs "Talk to a person" turned on in the dashboard) */
+  requestHandoff: () => Promise<void>;
+  /** Go back to the AI assistant while waiting */
+  cancelHandoff: () => Promise<void>;
+  /** True when the contact form should be shown */
+  leadFormOpen: boolean;
+  submitLead: (lead: LeadInput) => Promise<void>;
+  dismissLead: () => void;
 };
 
 export type LauncherProps = { open: boolean; toggle: () => void; label?: string | null; className?: string };
-export type HeaderProps = { title: string; subtitle: string; avatarUrl?: string | null; onClose?: () => void; onReset: () => void; className?: string };
+export type HeaderProps = {
+  title: string;
+  subtitle: string;
+  avatarUrl?: string | null;
+  onClose?: () => void;
+  onReset: () => void;
+  /** Present when visitors can ask for a person */
+  onHandoff?: () => void;
+  handoffLabel?: string;
+  className?: string;
+};
 export type WelcomeProps = { title: string; message: string; suggestions: string[]; onPick: (q: string) => void; avatarUrl?: string | null };
 export type MessageProps = {
   message: ChatMessage;
@@ -134,6 +172,9 @@ export type MessageProps = {
   showSources: boolean;
   avatarUrl?: string | null;
   onRate: (rating: -1 | 0 | 1) => void;
+  /** Set when "Talk to a person" is available for this message */
+  onHandoff?: () => void;
+  handoffLabel?: string;
 };
 export type ComposerProps = {
   placeholder: string;
@@ -146,7 +187,14 @@ export type ComposerProps = {
   isUploading: boolean;
 };
 
+export type LeadFormProps = {
+  config: LeadConfig;
+  onSubmit: (lead: LeadInput) => Promise<void>;
+  onDismiss: () => void;
+};
+
 export type ChatComponents = {
+  LeadForm?: (p: LeadFormProps) => ReactNode;
   Launcher?: (p: LauncherProps) => ReactNode;
   Header?: (p: HeaderProps) => ReactNode;
   Welcome?: (p: WelcomeProps) => ReactNode;

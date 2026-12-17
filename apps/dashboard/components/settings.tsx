@@ -203,6 +203,73 @@ export function Settings({ projectId }: { projectId: string }) {
           </div>
         </Section>
 
+        <div id="leads" className="scroll-mt-8">
+          <Section title="Lead capture" description="Ask visitors for their contact details inside the chat. They appear on the Leads page.">
+            <div className="grid gap-5 md:grid-cols-2">
+              <Field label="When to ask" htmlFor="lmode">
+                <Select id="lmode" value={s.leads.mode} onChange={(e) => up("leads", { mode: e.target.value as ProjectSettings["leads"]["mode"] })}>
+                  <option value="off">Never</option>
+                  <option value="fallback">Only when the assistant can't answer</option>
+                  <option value="after">After a few answers</option>
+                  <option value="before">Before the first question</option>
+                </Select>
+              </Field>
+              {s.leads.mode === "after" && (
+                <Field label="Answers before asking" htmlFor="lafter">
+                  <Input id="lafter" type="number" min={1} max={20} value={s.leads.afterMessages} onChange={(e) => up("leads", { afterMessages: Number(e.target.value) })} />
+                </Field>
+              )}
+              {s.leads.mode !== "off" && (
+                <>
+                  <Field label="Form title" htmlFor="ltitle"><Input id="ltitle" value={s.leads.title} onChange={(e) => up("leads", { title: e.target.value })} /></Field>
+                  <Field label="Form text" htmlFor="ldesc"><Input id="ldesc" value={s.leads.description} onChange={(e) => up("leads", { description: e.target.value })} /></Field>
+                  <Switch checked={s.leads.askName} onChange={(v) => up("leads", { askName: v })} label="Ask for a name" />
+                  <Switch checked={s.leads.askPhone} onChange={(v) => up("leads", { askPhone: v })} label="Ask for a phone number (optional for visitors)" />
+                </>
+              )}
+            </div>
+          </Section>
+        </div>
+
+        <Section title="Talk to a person" description="Visitors can ask for a human. You get the conversation in the Inbox and reply from there; the assistant stays quiet until you hand it back.">
+          <div className="space-y-4">
+            <Switch checked={s.handoff.enabled} onChange={(v) => up("handoff", { enabled: v })} label="Let visitors ask for a person" description="Adds a person button to the chat header." />
+            {s.handoff.enabled && (
+              <div className="grid gap-5 md:grid-cols-2">
+                <Field label="Button label" htmlFor="hlabel"><Input id="hlabel" value={s.handoff.label} onChange={(e) => up("handoff", { label: e.target.value })} /></Field>
+                <Field label="Message shown after asking" htmlFor="hmsg"><Input id="hmsg" value={s.handoff.message} onChange={(e) => up("handoff", { message: e.target.value })} /></Field>
+                <div className="md:col-span-2">
+                  <Switch checked={s.handoff.offerOnFallback} onChange={(v) => up("handoff", { offerOnFallback: v })} label="Offer it when an answer isn't found" description="Shows the button under the reply instead of leaving the visitor stuck." />
+                </div>
+              </div>
+            )}
+            <p className="text-[12.5px] text-muted-foreground">Want an alert? Add a webhook for <code className="font-mono">handoff.requested</code> on the Integrations page (Slack, email via Zapier, and so on).</p>
+          </div>
+        </Section>
+
+        <Section title="Saved answers" description="Your own written answers, matched before any search. Manage them in Knowledge, Saved answers.">
+          <div className="grid gap-5 md:grid-cols-2">
+            <Switch checked={s.qa.enabled} onChange={(v) => up("qa", { enabled: v })} label="Use saved answers" />
+            <Field label={`Match strictness: ${Math.round(s.qa.threshold * 100)}%`} htmlFor="qat" hint="Higher means a question must be worded more closely to use the saved answer.">
+              <input id="qat" type="range" min={0.5} max={0.95} step={0.05} value={s.qa.threshold} onChange={(e) => up("qa", { threshold: Number(e.target.value) })} className="w-full" />
+            </Field>
+          </div>
+        </Section>
+
+        <Section title="Privacy" description="Control what personal data is kept.">
+          <div className="grid gap-5 md:grid-cols-2">
+            <Switch
+              checked={s.privacy.redactPii}
+              onChange={(v) => up("privacy", { redactPii: v })}
+              label="Remove personal details"
+              description="Emails, phone numbers, card numbers and ID numbers are replaced with [email], [phone] and so on, in stored chats and in newly indexed content."
+            />
+            <Field label="Delete conversations after (days)" htmlFor="ret" hint="0 keeps them forever. Runs daily.">
+              <Input id="ret" type="number" min={0} value={s.privacy.retentionDays} onChange={(e) => up("privacy", { retentionDays: Number(e.target.value) })} />
+            </Field>
+          </div>
+        </Section>
+
         <div id="security" className="scroll-mt-8">
           <Section title="Security">
             <div className="grid gap-6 md:grid-cols-2">

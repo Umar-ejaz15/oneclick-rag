@@ -124,4 +124,62 @@ create index if not exists chunks_tsv on chunks using gin(tsv);
 
 -- Added in 1.2: keep uploaded files in the database so they survive hosts without a disk
 alter table sources add column if not exists file_b64 text;
+
+-- Added in 1.3: human handoff, leads, Q&A answers, webhooks, evaluation lab, grounding scores
+alter table conversations add column if not exists status text not null default 'bot';
+alter table conversations add column if not exists lead jsonb;
+alter table conversations add column if not exists handoff_at timestamptz;
+alter table messages add column if not exists grounding real;
+alter table messages add column if not exists author text;
+
+create table if not exists qa_pairs (
+  id text primary key,
+  project_id text not null references projects(id) on delete cascade,
+  question text not null,
+  answer text not null,
+  variants jsonb not null default '[]',
+  embedding vector,
+  hits int not null default 0,
+  from_message_id text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists qa_project on qa_pairs(project_id);
+
+create table if not exists leads (
+  id text primary key,
+  project_id text not null references projects(id) on delete cascade,
+  conversation_id text,
+  name text,
+  email text,
+  phone text,
+  note text,
+  trigger text,
+  created_at timestamptz not null default now()
+);
+create index if not exists leads_project on leads(project_id, created_at desc);
+
+create table if not exists webhook_deliveries (
+  id text primary key,
+  project_id text not null references projects(id) on delete cascade,
+  event text not null,
+  url text not null,
+  status int,
+  ok boolean not null default false,
+  error text,
+  ms int,
+  created_at timestamptz not null default now()
+);
+create index if not exists webhook_project on webhook_deliveries(project_id, created_at desc);
+
+create table if not exists eval_sets (
+  id text primary key,
+  project_id text not null references projects(id) on delete cascade,
+  name text not null,
+  cases jsonb not null default '[]',
+  last_run jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists eval_project on eval_sets(project_id);
 `;

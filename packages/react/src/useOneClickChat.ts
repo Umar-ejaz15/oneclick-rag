@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient, randomId } from "./client";
-import type { ChatController, ChatMessage, ChatStatus, RetrievalStrategy, WidgetConfig } from "./types";
+import type { ChatController, ChatMessage, ChatStatus, ConversationStatus, LeadInput, RetrievalStrategy, WidgetConfig } from "./types";
 
 export type UseOneClickChatOptions = {
   apiKey: string;
@@ -52,6 +52,9 @@ export function useOneClickChat(options: UseOneClickChatOptions): ChatController
   const [config, setConfig] = useState<WidgetConfig | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [isUploading, setUploading] = useState(false);
+  const [conversationStatus, setConvStatus] = useState<ConversationStatus>("bot");
+  const [leadDone, setLeadDone] = useState(false);
+  const [leadAsked, setLeadAsked] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const optsRef = useRef(options);
   optsRef.current = options;
@@ -86,6 +89,8 @@ export function useOneClickChat(options: UseOneClickChatOptions): ChatController
         if (!alive) return;
         setConversationId(saved);
         setMessages(r.messages.map((m) => ({ ...m, status: "done" })));
+        setConvStatus(r.status ?? "bot");
+        if (r.hasLead) setLeadDone(true);
       })
       .catch(() => storage.remove(convKey));
     return () => {
@@ -142,10 +147,17 @@ export function useOneClickChat(options: UseOneClickChatOptions): ChatController
           { message, conversationId: cid, visitorId: visitorId(), metadata: optsRef.current.metadata, strategy: optsRef.current.strategy },
           {
             onMeta: (meta) => {
+              if (!meta.messageId) {
+                // A person is handling the conversation: no AI reply
+                setMessages((list) => list.filter((m) => m.id !== assistantId));
+                if (meta.handoff) setConvStatus(meta.handoff);
+                return;
+              }
               const old = assistantId;
-              assistantId = meta.messageId;
-              acc.id = meta.messageId;
-              patch(old, (m) => ({ ...m, id: meta.messageId }));
+              const next = meta.messageId;
+              assistantId = next;
+              acc.id = next;
+              patch(old, (m) => ({ ...m, id: next }));
             },
             onRetrieval: (info) => {
               acc.retrieval = info;
@@ -160,8 +172,12 @@ export function useOneClickChat(options: UseOneClickChatOptions): ChatController
               acc.content += t;
               patch(assistantId, (m) => ({ ...m, status: "streaming", content: m.content + t }));
             },
-            onDone: () => {
-              patch(assistantId, (m) => ({ ...m, status: "done" }));
+            onDone: (d) => {
+              if (!d.messageId) return;
+              acc.grounding = d.grounding ?? null;
+              acc.offerHandoff = !!d.offerHandoff;
+              patch(assistantId, (m) => ({ ...m, status: "done", grounding: d.grounding ?? null, offerHandoff: !!d.offerHandoff }));
+              if (d.askLead) setLeadAsked(true);
               optsRef.current.onMessage?.({ ...acc, status: "done" });
             },
             onError: (msg) => {
@@ -198,8 +214,81 @@ export function useOneClickChat(options: UseOneClickChatOptions): ChatController
     setConversationId(null);
     setError(null);
     setStatus("idle");
+    setConvStatus("bot");
+    setLeadAsked(false);
     storage.remove(convKey);
   }, [convKey]);
+
+  // While a person is involved, check for their replies every few seconds
+  useEffect(() => {
+    if (!conversationId || (conversationStatus !== "handoff" && conversationStatus !== "human")) return;
+    let alive = true;
+    const tick = async () => {
+      try {
+        const r = await client.getConversation(conversationId);
+        if (!alive) return;
+        setConvStatus(r.status);
+        setMessages((list) => {
+          const have = new Set(list.map((m) => m.id));
+          const fresh = r.messages.filter((m) => (m.role === "agent" || m.role === "system") && !have.has(m.id)).map((m) => ({ ...m, status: "done" as const }));
+          return fresh.length ? [...list, ...fresh] : list;
+        });
+      } catch {
+        /* try again next tick */
+      }
+    };
+    const t = setInterval(tick, 4000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [client, conversationId, conversationStatus]);
+
+  const requestHandoff = useCallback(async () => {
+    const cid = ensureConversation();
+    try {
+      const r = await client.handoff(cid);
+      setConvStatus(r.status);
+      // Show the server's own notice (same id the poll will see, so it isn't added twice)
+      const conv = await client.getConversation(cid).catch(() => null);
+      if (conv)
+        setMessages((list) => {
+          const have = new Set(list.map((m) => m.id));
+          const fresh = conv.messages.filter((m) => (m.role === "agent" || m.role === "system") && !have.has(m.id)).map((m) => ({ ...m, status: "done" as const }));
+          return [...list, ...fresh];
+        });
+    } catch (e) {
+      fail((e as Error).message);
+    }
+  }, [client, ensureConversation, fail]);
+
+  const cancelHandoff = useCallback(async () => {
+    if (!conversationId) return;
+    try {
+      const r = await client.handoff(conversationId, true);
+      setConvStatus(r.status);
+    } catch (e) {
+      fail((e as Error).message);
+    }
+  }, [client, conversationId, fail]);
+
+  const submitLead = useCallback(
+    async (lead: LeadInput) => {
+      const cid = ensureConversation();
+      await client.submitLead({ ...lead, conversationId: cid, trigger: config?.leads?.mode });
+      setLeadDone(true);
+      setMessages((l) => [...l, { id: randomId("n_"), role: "system", content: "Thanks, your details were sent.", createdAt: Date.now(), status: "done" }]);
+    },
+    [client, config, ensureConversation],
+  );
+
+  const dismissLead = useCallback(() => {
+    setLeadDone(true);
+    setLeadAsked(false);
+  }, []);
+
+  const leadMode = config?.leads?.mode;
+  const leadFormOpen = !!leadMode && !leadDone && (leadMode === "before" ? messages.length === 0 : leadAsked);
 
   const rate = useCallback(
     async (messageId: string, rating: -1 | 0 | 1) => {
@@ -232,5 +321,23 @@ export function useOneClickChat(options: UseOneClickChatOptions): ChatController
     [client, ensureConversation, patch],
   );
 
-  return { messages, status, error, config, conversationId, sendMessage, stop, reset, rate, uploadFile, isUploading };
+  return {
+    messages,
+    status,
+    error,
+    config,
+    conversationId,
+    sendMessage,
+    stop,
+    reset,
+    rate,
+    uploadFile,
+    isUploading,
+    conversationStatus,
+    requestHandoff,
+    cancelHandoff,
+    leadFormOpen,
+    submitLead,
+    dismissLead,
+  };
 }

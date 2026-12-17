@@ -227,6 +227,41 @@ curl -X POST http://localhost:3000/api/v1/sources \\
 \`\`\``,
   },
   {
+    slug: "inbox-leads-integrations",
+    title: "Inbox, leads and integrations",
+    summary: "Human handoff, lead capture, saved answers, evaluation, MCP, llms.txt and webhooks.",
+    body: `# Talk to a person
+Turn it on in Settings, Talk to a person. Visitors then see a person button in the chat header, and the offer appears under any answer the assistant couldn't find. The conversation moves to the top of the Inbox with a yellow marker. While you are replying the assistant stays quiet; press Hand back to let it answer again, or Resolve to close it. The widget checks for your replies every few seconds, so nothing else needs to run.
+
+# Lead capture
+Settings, Lead capture asks for a name and email (and optionally a phone number) inside the chat: before the first question, after a set number of answers, or only when the assistant can't answer. Leads appear on the Leads page, linked to their conversation, and export as CSV.
+
+# Saved answers
+A saved answer is your own wording for a question. When a visitor asks something close enough, it is sent as is, before any search and without the AI model. Add them in Knowledge, Saved answers; write one from a coverage gap on the Insights page; or click Improve this answer under any reply in the Inbox. Strictness is set in Settings.
+
+# Grounding
+Every answer gets a grounding score: the share of its sentences whose content words appear in the passages it cites. It needs no extra model call. Visitors see it next to the sources, and Insights tracks it per line and over time. A low score is a sign the model added things that aren't in your content.
+
+# Evaluate
+Write test questions with the terms a correct answer must contain and the document it should cite, or press Generate from content to have them written from your knowledge. Run them through any mix of lines and compare pass rate, right-document rate, grounding, speed and how much context each line read.
+
+# MCP server
+Every project is an MCP server (Streamable HTTP). Add this to Claude, Cursor or any MCP client:
+\`\`\`json
+{ "mcpServers": { "knowledge": { "type": "http", "url": "https://your-app/api/mcp?key=pk_..." } } }
+\`\`\`
+Tools: search_knowledge (passages with titles and links), ask (a cited answer from the Smart router) and list_documents. It uses the public key, so it can read only what the chat window can.
+
+# llms.txt
+GET /api/v1/llms?key=pk_... returns a Markdown index of your knowledge in the llms.txt format; add &full=1 for the full text.
+
+# Webhooks
+On the Integrations page, set a URL and choose events: lead.created, handoff.requested, message.unanswered, feedback.negative. Each POST carries the header x-oneclick-signature: sha256=HMAC-SHA256(secret, raw body). Deliveries and their status codes are listed on the same page.
+
+# Privacy
+Remove personal details replaces emails, phone numbers, card numbers and ID numbers with placeholders in stored messages and in newly indexed content. The question still reaches the AI model as typed. Delete conversations after N days runs with the daily sync.`,
+  },
+  {
     slug: "self-hosting",
     title: "Self-hosting",
     summary: "Production builds, settings and keeping it secure.",

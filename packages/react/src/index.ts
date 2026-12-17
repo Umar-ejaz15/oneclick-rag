@@ -1,4 +1,4 @@
-export { OneClickChat, DefaultMessage, DefaultComposer } from "./OneClickChat";
+export { OneClickChat, DefaultMessage, DefaultComposer, DefaultLeadForm } from "./OneClickChat";
 export { useOneClickChat } from "./useOneClickChat";
 export type { UseOneClickChatOptions } from "./useOneClickChat";
 export { createClient } from "./client";

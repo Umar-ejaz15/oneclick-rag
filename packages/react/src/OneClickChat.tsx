@@ -19,8 +19,10 @@ import {
   CloseIcon,
   CopyIcon,
   ExternalIcon,
+  PersonIcon,
   RefreshIcon,
   SearchIcon,
+  ShieldIcon,
   SendIcon,
   StopIcon,
   ThumbDownIcon,
@@ -35,6 +37,7 @@ import type {
   ComposerProps,
   HeaderProps,
   LauncherProps,
+  LeadFormProps,
   MessageProps,
   OneClickChatProps,
   RetrievalInfo,
@@ -173,9 +176,20 @@ export function OneClickChat(props: OneClickChatProps) {
   const Welcome = components.Welcome ?? DefaultWelcome;
   const Message = components.Message ?? DefaultMessage;
   const Composer = components.Composer ?? DefaultComposer;
+  const LeadForm = components.LeadForm ?? DefaultLeadForm;
+  const handoffLabel = cfg?.handoff?.label ?? "Talk to a person";
+  const canHandoff = !!cfg?.handoff && chat.conversationStatus !== "handoff" && chat.conversationStatus !== "human";
+  const leadBlocking = chat.leadFormOpen && cfg?.leads?.mode === "before";
   const busy = chat.status === "searching" || chat.status === "streaming";
   const last = chat.messages[chat.messages.length - 1];
-  const subtitle = cfg ? `Answers from ${cfg.projectName}` : "Connecting…";
+  const lastAssistant = [...chat.messages].reverse().find((m) => m.role === "assistant");
+  const subtitle = !cfg
+    ? "Connecting…"
+    : chat.conversationStatus === "human"
+      ? "You're chatting with the team"
+      : chat.conversationStatus === "handoff"
+        ? "Waiting for a person"
+        : `Answers from ${cfg.projectName}`;
 
   return (
     <div
@@ -199,6 +213,8 @@ export function OneClickChat(props: OneClickChatProps) {
             avatarUrl={avatarUrl}
             onClose={mode === "floating" ? () => setOpen(false) : undefined}
             onReset={chat.reset}
+            onHandoff={canHandoff && chat.messages.length > 0 ? chat.requestHandoff : undefined}
+            handoffLabel={handoffLabel}
             className={slot("header")}
           />
           <div className={cx("ocr-messages", slot("messages"))} ref={listRef} onScroll={onScroll} aria-live="polite">
@@ -206,7 +222,7 @@ export function OneClickChat(props: OneClickChatProps) {
               <Welcome
                 title={welcomeTitle}
                 message={welcomeMessage}
-                suggestions={suggestions}
+                suggestions={leadBlocking ? [] : suggestions}
                 onPick={(q) => chat.sendMessage(q)}
                 avatarUrl={avatarUrl}
               />
@@ -227,17 +243,35 @@ export function OneClickChat(props: OneClickChatProps) {
                       showSources={showSources}
                       avatarUrl={avatarUrl}
                       onRate={(r) => chat.rate(m.id, r)}
+                      onHandoff={canHandoff && m.offerHandoff && m === lastAssistant ? chat.requestHandoff : undefined}
+                      handoffLabel={handoffLabel}
                     />
                   </div>
                 ),
               )
             )}
+            {chat.leadFormOpen && cfg?.leads && (
+              <div className={slot("leadForm")}>
+                <LeadForm config={cfg.leads} onSubmit={chat.submitLead} onDismiss={chat.dismissLead} />
+              </div>
+            )}
           </div>
+          {(chat.conversationStatus === "handoff" || chat.conversationStatus === "human") && (
+            <div className={cx("ocr-handoff-bar", slot("handoffBar"))} role="status">
+              <span className="ocr-handoff-dot" data-live={chat.conversationStatus === "human"} />
+              <span>{chat.conversationStatus === "human" ? "A person from the team is replying" : "Waiting for someone from the team"}</span>
+              {chat.conversationStatus === "handoff" && (
+                <button type="button" onClick={chat.cancelHandoff}>
+                  Back to the assistant
+                </button>
+              )}
+            </div>
+          )}
           {chat.error && chat.status !== "error" && !chat.messages.length && <div className="ocr-error">{chat.error}</div>}
           <div className={slot("composer")}>
             <Composer
-              placeholder={placeholder}
-              disabled={!cfg}
+              placeholder={leadBlocking ? "Fill in the form above to start" : chat.conversationStatus === "human" ? "Reply to the team…" : placeholder}
+              disabled={!cfg || leadBlocking}
               streaming={busy}
               onSend={(t) => {
                 stick.current = true;
@@ -305,7 +339,7 @@ function Avatar({ url, small }: { url?: string | null; small?: boolean }) {
   );
 }
 
-function DefaultHeader({ title, subtitle, avatarUrl, onClose, onReset, className }: HeaderProps) {
+function DefaultHeader({ title, subtitle, avatarUrl, onClose, onReset, onHandoff, handoffLabel, className }: HeaderProps) {
   return (
     <div className={cx("ocr-header", className)}>
       <Avatar url={avatarUrl} />
@@ -316,6 +350,11 @@ function DefaultHeader({ title, subtitle, avatarUrl, onClose, onReset, className
           {subtitle}
         </div>
       </div>
+      {onHandoff && (
+        <button type="button" className="ocr-icon-btn" onClick={onHandoff} aria-label={handoffLabel} title={handoffLabel}>
+          <PersonIcon />
+        </button>
+      )}
       <button type="button" className="ocr-icon-btn" onClick={onReset} aria-label="Start a new conversation" title="New conversation">
         <RefreshIcon />
       </button>
@@ -349,15 +388,42 @@ function DefaultWelcome({ title, message, suggestions, onPick, avatarUrl }: Welc
 }
 
 const strategyIcon = (s?: RetrievalInfo["strategy"]) =>
-  s === "tree" ? <TreeIcon /> : s === "full-context" ? <BookIcon /> : <SearchIcon />;
+  s === "tree" ? <TreeIcon /> : s === "full-context" ? <BookIcon /> : s === "qa" ? <CheckIcon /> : <SearchIcon />;
 
-export function DefaultMessage({ message: m, showSources, avatarUrl, onRate }: MessageProps) {
+function Grounding({ value }: { value?: number | null }) {
+  if (value === null || value === undefined) return null;
+  const pct = Math.round(value * 100);
+  const level = pct >= 80 ? "high" : pct >= 50 ? "mid" : "low";
+  return (
+    <span className="ocr-grounded" data-level={level} title="How much of this answer is backed by the sources it cites">
+      <ShieldIcon />
+      {pct}% grounded
+    </span>
+  );
+}
+
+export function DefaultMessage({ message: m, showSources, avatarUrl, onRate, onHandoff, handoffLabel }: MessageProps) {
   const [active, setActive] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   if (m.role === "user") {
     return (
       <div className="ocr-row ocr-row-user">
         <div className="ocr-bubble-user">{m.content}</div>
+      </div>
+    );
+  }
+  if (m.role === "agent") {
+    return (
+      <div className="ocr-row ocr-row-agent">
+        <div className="ocr-avatar ocr-avatar-sm ocr-avatar-agent" aria-hidden="true">
+          <PersonIcon />
+        </div>
+        <div className="ocr-assistant">
+          <div className="ocr-agent-name">{m.author || "Team"}</div>
+          <div className="ocr-content ocr-agent-bubble">
+            <Markdown text={m.content} onCite={() => {}} activeCite={null} maxCite={0} />
+          </div>
+        </div>
       </div>
     );
   }
@@ -390,6 +456,14 @@ export function DefaultMessage({ message: m, showSources, avatarUrl, onRate }: M
             {m.status === "streaming" && <span className="ocr-caret" />}
           </div>
         )}
+        {done && m.retrieval?.strategy === "qa" && (
+          <div className="ocr-sources-head ocr-saved">
+            <span className="ocr-strategy" title={m.retrieval.reason}>
+              {strategyIcon("qa")}
+              Answer written by the team
+            </span>
+          </div>
+        )}
         {showSources && sources.length > 0 && m.status !== "searching" && (
           <div className="ocr-sources">
             <div className="ocr-sources-head">
@@ -400,6 +474,7 @@ export function DefaultMessage({ message: m, showSources, avatarUrl, onRate }: M
                   {m.retrieval.label}
                 </span>
               )}
+              {done && <Grounding value={m.grounding} />}
             </div>
             <div className="ocr-chips">
               {sources.map((s) => (
@@ -448,8 +523,70 @@ export function DefaultMessage({ message: m, showSources, avatarUrl, onRate }: M
             </button>
           </div>
         )}
+        {done && onHandoff && (
+          <button type="button" className="ocr-handoff-offer" onClick={onHandoff}>
+            <PersonIcon />
+            {handoffLabel ?? "Talk to a person"}
+          </button>
+        )}
       </div>
     </div>
+  );
+}
+
+export function DefaultLeadForm({ config, onSubmit, onDismiss }: LeadFormProps) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const uid = "ocr-lead" + useId().replace(/[^a-zA-Z0-9]/g, "");
+  return (
+    <form
+      className="ocr-lead"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        setBusy(true);
+        setErr(null);
+        try {
+          await onSubmit({
+            name: String(f.get("name") ?? "") || undefined,
+            email: String(f.get("email") ?? ""),
+            phone: String(f.get("phone") ?? "") || undefined,
+          });
+        } catch (x) {
+          setErr((x as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <div className="ocr-lead-title">{config.title}</div>
+      {config.description && <p className="ocr-lead-desc">{config.description}</p>}
+      {config.askName && (
+        <label className="ocr-lead-field" htmlFor={uid + "n"}>
+          <span>Name</span>
+          <input id={uid + "n"} name="name" required autoComplete="name" />
+        </label>
+      )}
+      <label className="ocr-lead-field" htmlFor={uid + "e"}>
+        <span>Email</span>
+        <input id={uid + "e"} name="email" type="email" required autoComplete="email" />
+      </label>
+      {config.askPhone && (
+        <label className="ocr-lead-field" htmlFor={uid + "p"}>
+          <span>Phone (optional)</span>
+          <input id={uid + "p"} name="phone" type="tel" autoComplete="tel" />
+        </label>
+      )}
+      {err && <div className="ocr-lead-err">{err}</div>}
+      <div className="ocr-lead-actions">
+        <button type="submit" className="ocr-lead-submit" disabled={busy}>
+          {busy ? "Sending…" : "Send"}
+        </button>
+        <button type="button" className="ocr-lead-skip" onClick={onDismiss}>
+          {config.mode === "before" ? "Skip" : "No thanks"}
+        </button>
+      </div>
+    </form>
   );
 }
 

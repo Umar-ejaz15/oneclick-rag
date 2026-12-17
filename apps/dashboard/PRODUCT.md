@@ -25,7 +25,7 @@ Knowledge sources with scheduled auto re-sync of changed documents only; secret-
 Name: OneClick RAG (formal: One Click Smart RAG Framework). Team: Umer Ejaz, Swera Ghaffar, Fatima Farooq. The user rejected the previous blue look as too common: no blue as the brand colour. Must avoid AI-slop design (Impeccable rules).
 
 ## Evidence on Hand
-Working product, live demo assistant trained on the framework's own guide, demo client site (Brewline Coffee, synthetic). No testimonials, usage numbers, benchmarks or press: do not invent any.
+Working product, live demo assistant trained on the framework's own guide, no demo client site (production focus). No testimonials, usage numbers, benchmarks or press: do not invent any.
 
 ## Product Principles
 Show the source. Explain the choice. Install once, restyle forever.

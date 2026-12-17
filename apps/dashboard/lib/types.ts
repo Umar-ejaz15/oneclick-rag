@@ -20,7 +20,31 @@ export type ProjectSettings = {
   };
   prompt: { instructions: string; strict: boolean; fallback: string };
   security: { allowedDomains: string[]; allowVisitorUploads: boolean; rateLimitPerMinute: number };
+  /** Ask visitors for contact details */
+  leads: {
+    mode: "off" | "before" | "after" | "fallback";
+    /** For "after": show the form after this many answers */
+    afterMessages: number;
+    askName: boolean;
+    askPhone: boolean;
+    title: string;
+    description: string;
+  };
+  /** Let visitors ask for a person; you reply from the Inbox */
+  handoff: { enabled: boolean; label: string; message: string; offerOnFallback: boolean };
+  /** Answer from your own Q&A list before searching */
+  qa: { enabled: boolean; threshold: number };
+  privacy: { redactPii: boolean; retentionDays: number };
+  integrations: { webhookUrl: string; webhookSecret: string; events: WebhookEvent[]; mcpEnabled: boolean };
 };
+
+export type WebhookEvent = "lead.created" | "handoff.requested" | "message.unanswered" | "feedback.negative";
+export const WEBHOOK_EVENTS: { id: WebhookEvent; label: string }[] = [
+  { id: "lead.created", label: "A visitor leaves contact details" },
+  { id: "handoff.requested", label: "A visitor asks for a person" },
+  { id: "message.unanswered", label: "The assistant can't answer" },
+  { id: "feedback.negative", label: "A visitor marks an answer unhelpful" },
+];
 
 export type Appearance = {
   theme: ThemeName;
@@ -54,6 +78,23 @@ export const defaultSettings = (): ProjectSettings => ({
     fallback: "I couldn't find that in the information I have. Could you rephrase, or ask about something else?",
   },
   security: { allowedDomains: [], allowVisitorUploads: false, rateLimitPerMinute: 30 },
+  leads: {
+    mode: "off",
+    afterMessages: 2,
+    askName: true,
+    askPhone: false,
+    title: "Want a reply by email?",
+    description: "Leave your details and the team will get back to you.",
+  },
+  handoff: {
+    enabled: false,
+    label: "Talk to a person",
+    message: "I've asked the team to join. Someone will reply here, usually within a few minutes.",
+    offerOnFallback: true,
+  },
+  qa: { enabled: true, threshold: 0.7 },
+  privacy: { redactPii: false, retentionDays: 0 },
+  integrations: { webhookUrl: "", webhookSecret: "", events: ["lead.created", "handoff.requested"], mcpEnabled: true },
 });
 
 export const defaultAppearance = (name = "Assistant"): Appearance => ({

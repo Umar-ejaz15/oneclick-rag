@@ -22,5 +22,13 @@ export const GET = publicHandler(async (req) => {
     allowUploads: p.settings.security.allowVisitorUploads,
     showBranding: a.showBranding,
     launcherLabel: a.launcherLabel || null,
+    leads: p.settings.leads.mode === "off" ? null : {
+      mode: p.settings.leads.mode,
+      title: p.settings.leads.title,
+      description: p.settings.leads.description,
+      askName: p.settings.leads.askName,
+      askPhone: p.settings.leads.askPhone,
+    },
+    handoff: p.settings.handoff.enabled ? { label: p.settings.handoff.label } : null,
   });
 });

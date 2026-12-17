@@ -74,7 +74,7 @@ export function ProjectsHome() {
       <Modal open={open} onClose={() => setOpen(false)} title="New project">
         <form onSubmit={create} className="space-y-5">
           <Field label="Project name" htmlFor="pname" hint="Shown as the assistant's name until you change it on the Appearance page.">
-            <Input id="pname" name="name" required autoFocus placeholder="e.g. Brewline Coffee website" />
+            <Input id="pname" name="name" required autoFocus placeholder="e.g. Acme help center" />
           </Field>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>

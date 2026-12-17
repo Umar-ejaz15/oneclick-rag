@@ -3,13 +3,17 @@
 import {
   BarChart3,
   BookOpen,
+  FlaskConical,
+  Inbox,
+  LineChart,
+  Plug,
+  UserRound,
   ChevronsUpDown,
   Code2,
   FolderPlus,
   LogOut,
   Menu,
-  MessagesSquare,
-  Moon,
+    Moon,
   Palette,
   Settings,
   Sun,
@@ -32,6 +36,7 @@ const groups = [
       { href: "", label: "Overview", icon: BarChart3 },
       { href: "/knowledge", label: "Knowledge", icon: BookOpen },
       { href: "/playground", label: "Playground", icon: TestTubeDiagonal },
+      { href: "/evaluate", label: "Evaluate", icon: FlaskConical },
     ],
   },
   {
@@ -39,9 +44,17 @@ const groups = [
     items: [
       { href: "/appearance", label: "Appearance", icon: Palette },
       { href: "/install", label: "Install", icon: Code2 },
+      { href: "/integrations", label: "Integrations", icon: Plug },
     ],
   },
-  { label: "Learn", items: [{ href: "/conversations", label: "Conversations", icon: MessagesSquare }] },
+  {
+    label: "Learn",
+    items: [
+      { href: "/conversations", label: "Inbox", icon: Inbox },
+      { href: "/insights", label: "Insights", icon: LineChart },
+      { href: "/leads", label: "Leads", icon: UserRound },
+    ],
+  },
 ];
 
 export function Sidebar({ user, projects }: Props) {
@@ -55,6 +68,23 @@ export function Sidebar({ user, projects }: Props) {
 
   useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
   useEffect(() => setOpen(false), [pathname]);
+
+  // Conversations waiting for a person, shown as a count on Inbox
+  const [waiting, setWaiting] = useState(0);
+  useEffect(() => {
+    if (!pid) return;
+    let alive = true;
+    const load = () =>
+      api<{ counts: { human?: number } }>(`/api/projects/${pid}/conversations?filter=human`)
+        .then((r) => alive && setWaiting(r.counts.human ?? 0))
+        .catch(() => {});
+    load();
+    const t = setInterval(load, 20000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [pid, pathname]);
 
   const toggleTheme = () => {
     const next = !dark;
@@ -95,7 +125,7 @@ export function Sidebar({ user, projects }: Props) {
         </label>
       </div>
 
-      <nav className="mt-7 flex-1 overflow-y-auto px-5" aria-label="Project">
+      <nav className="mt-6 flex-1 overflow-y-auto px-5" aria-label="Project">
         {base ? (
           groups.map((g, gi) => (
             <div key={g.label} className="relative">
@@ -112,7 +142,7 @@ export function Sidebar({ user, projects }: Props) {
                         href={href}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "group relative flex items-center gap-3.5 py-[9px] text-[15px] font-semibold transition-colors",
+                          "group relative flex items-center gap-3.5 py-[6px] text-[14.5px] font-semibold transition-colors",
                           active ? "text-sign-foreground" : "text-sign-foreground/70 hover:text-sign-foreground",
                         )}
                       >
@@ -126,6 +156,11 @@ export function Sidebar({ user, projects }: Props) {
                           {active && <span className="h-[7px] w-[7px] rounded-full bg-signal" />}
                         </span>
                         <span className={cn(active && "rounded-[4px] bg-signal px-1.5 py-0.5 text-signal-ink")}>{it.label}</span>
+                        {it.href === "/conversations" && waiting > 0 && (
+                          <span className="ml-auto rounded-full bg-signal px-2 py-0.5 text-[11.5px] font-extrabold text-signal-ink" aria-label={`${waiting} waiting for a person`}>
+                            {waiting}
+                          </span>
+                        )}
                       </Link>
                     </li>
                   );

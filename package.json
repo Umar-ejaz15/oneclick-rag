@@ -10,12 +10,9 @@
   "scripts": {
     "postinstall": "npm run build -w @oneclick-rag/react",
     "dev": "npm run dev -w dashboard",
-    "dev:demo": "npm run dev -w demo-store",
-    "dev:all": "node scripts/dev-all.mjs",
     "dev:widget": "npm run dev -w @oneclick-rag/react",
-    "build": "npm run build -w @oneclick-rag/react && npm run build -w dashboard && npm run build -w demo-store",
-    "start": "npm run start -w dashboard",
-    "start:demo": "npm run start -w demo-store"
+    "build": "npm run build -w @oneclick-rag/react && npm run build -w dashboard",
+    "start": "npm run start -w dashboard"
   },
   "engines": {
     "node": ">=20.9"

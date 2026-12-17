@@ -19,8 +19,10 @@ export const PATCH = handler(async (req: Request, { params }: Ctx) => {
   // Masked keys coming back from the form mean "keep the stored key"
   if (patch?.llm && isMasked(patch.llm.apiKey)) delete (patch.llm as Partial<ProjectSettings["llm"]>).apiKey;
   if (patch?.embeddings && isMasked(patch.embeddings.apiKey)) delete (patch.embeddings as Partial<ProjectSettings["embeddings"]>).apiKey;
+  if (patch?.integrations && isMasked(patch.integrations.webhookSecret)) delete (patch.integrations as Partial<ProjectSettings["integrations"]>).webhookSecret;
   const settings = patch ? mergeDeep(project.settings, patch) : project.settings;
   if (patch?.security?.allowedDomains) settings.security.allowedDomains = patch.security.allowedDomains;
+  if (patch?.integrations?.events) settings.integrations.events = patch.integrations.events;
   const appearance = body.appearance ? { ...mergeDeep(project.appearance, body.appearance), ...(body.appearance.themeOverrides ? { themeOverrides: body.appearance.themeOverrides } : {}), ...(body.appearance.suggestedQuestions ? { suggestedQuestions: body.appearance.suggestedQuestions } : {}) } : project.appearance;
   const name = body.name?.trim().slice(0, 80) || project.name;
   await q("update projects set name=$2, settings=$3, appearance=$4, updated_at=now() where id=$1", [project.id, name, JSON.stringify(settings), JSON.stringify(appearance)]);

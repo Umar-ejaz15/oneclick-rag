@@ -277,3 +277,98 @@ export function Segmented<T extends string>({ value, onChange, options }: { valu
     </div>
   );
 }
+
+/* ---------- Added in 1.3 ---------- */
+
+/** Underlined tabs. Keeps the active tab in the URL hash-free state of the caller */
+export function Tabs<T extends string>({ value, onChange, tabs, className }: { value: T; onChange: (v: T) => void; tabs: { value: T; label: ReactNode; count?: number }[]; className?: string }) {
+  return (
+    <div role="tablist" className={cn("flex gap-6 overflow-x-auto border-b border-border", className)}>
+      {tabs.map((t) => (
+        <button
+          key={t.value}
+          role="tab"
+          type="button"
+          aria-selected={value === t.value}
+          onClick={() => onChange(t.value)}
+          className={cn(
+            "-mb-px flex shrink-0 items-center gap-2 border-b-[3px] pb-2.5 pt-1 text-[14px] font-semibold transition-colors",
+            value === t.value ? "border-signal text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {t.label}
+          {t.count !== undefined && (
+            <span className={cn("rounded-full px-1.5 text-[11.5px] font-bold tabular-nums", value === t.value ? "bg-foreground text-background" : "bg-muted text-muted-foreground")}>{t.count}</span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A headline number with an optional change against the previous period */
+export function StatTile({
+  label,
+  value,
+  delta,
+  goodWhenUp = true,
+  hint,
+  children,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  delta?: number | null;
+  goodWhenUp?: boolean;
+  hint?: ReactNode;
+  children?: ReactNode;
+}) {
+  const showDelta = delta !== undefined && delta !== null && Number.isFinite(delta);
+  const good = showDelta && (goodWhenUp ? delta! >= 0 : delta! <= 0);
+  return (
+    <div className="flex min-w-0 flex-col rounded-[8px] border border-border bg-card px-5 py-4">
+      <p className="text-[13px] font-semibold text-muted-foreground">{label}</p>
+      <div className="mt-1.5 flex items-baseline gap-2">
+        <span className="text-[28px] font-extrabold leading-none tracking-tight tabular-nums">{value}</span>
+        {showDelta && Math.abs(delta!) >= 0.005 && (
+          <span className={cn("text-[12.5px] font-bold tabular-nums", good ? "text-mint" : "text-danger")}>
+            {delta! > 0 ? "▲" : "▼"} {Math.abs(Math.round(delta! * 100))}%
+          </span>
+        )}
+      </div>
+      {hint && <p className="mt-1 text-[12px] text-muted-foreground">{hint}</p>}
+      {children && <div className="mt-3">{children}</div>}
+    </div>
+  );
+}
+
+/** A thin horizontal bar for a share, 0..1 */
+export function Meter({ value, tone = "ink", className, label }: { value: number; tone?: "ink" | "good" | "warn" | "bad"; className?: string; label?: string }) {
+  const v = Math.max(0, Math.min(1, value || 0));
+  return (
+    <div className={cn("h-1.5 w-full overflow-hidden rounded-full bg-muted", className)} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v * 100)} aria-label={label}>
+      <div
+        className={cn("h-full rounded-full", tone === "ink" && "bg-foreground", tone === "good" && "bg-mint", tone === "warn" && "bg-amber", tone === "bad" && "bg-danger")}
+        style={{ width: `${v * 100}%` }}
+      />
+    </div>
+  );
+}
+
+/** Grounding score as a small labelled pill */
+export function GroundingPill({ value, className }: { value: number | null | undefined; className?: string }) {
+  if (value === null || value === undefined) return null;
+  const pct = Math.round(value * 100);
+  const tone = pct >= 80 ? "ready" : pct >= 50 ? "processing" : "error";
+  return (
+    <Badge tone={tone} className={className}>
+      {pct}% grounded
+    </Badge>
+  );
+}
+
+export const pct = (n: number | null | undefined, digits = 0) => (n === null || n === undefined || !Number.isFinite(n) ? "–" : `${(n * 100).toFixed(digits)}%`);
+
+export function change(now?: number, before?: number) {
+  if (now === undefined || before === undefined || !before) return null;
+  return (now - before) / before;
+}

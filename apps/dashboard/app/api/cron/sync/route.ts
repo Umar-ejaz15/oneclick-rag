@@ -14,5 +14,12 @@ export async function GET(req: Request) {
   await runDueSyncs();
   const queued = await q<{ id: string }>("select id from sources where status = 'queued'");
   for (const s of queued) await enqueue(s.id);
-  return Response.json({ ok: true, queued: queued.length });
+  // Data retention: delete conversations older than each project's limit
+  const purged = await q<{ id: string }>(
+    `delete from conversations c using projects p
+      where c.project_id = p.id and coalesce((p.settings->'privacy'->>'retentionDays')::int, 0) > 0
+        and c.updated_at < now() - ((p.settings->'privacy'->>'retentionDays') || ' days')::interval
+      returning c.id`,
+  ).catch(() => []);
+  return Response.json({ ok: true, queued: queued.length, purged: purged.length });
 }

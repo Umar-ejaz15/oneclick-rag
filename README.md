@@ -4,14 +4,15 @@ An importable AI chat component plus a dashboard that turns your files, website,
 
 ```
 apps/dashboard      Next.js dashboard + the RAG engine + the public API      → http://localhost:3000
-apps/demo-store     A sample client website that installs the npm package    → http://localhost:3001
 packages/react      @oneclick-rag/react: the chat component developers import
 ```
 
 ## What's inside
 
 - **Public site:** landing page with a live departure-board demo, docs, how it works, a live gallery of all seven widget themes, about, changelog and privacy.
-- **Dashboard:** projects, knowledge, playground (with strategy comparison), appearance studio, install, conversations, settings, light and dark mode.
+- **Dashboard:** projects, knowledge (sources and saved answers), playground (with strategy comparison), evaluate, appearance studio, install, integrations, inbox, insights, leads, settings, light and dark mode.
+- **Support features:** human handoff with a live inbox, lead capture in the chat, saved answers that override retrieval, coverage-gap analytics, CSV/JSON export, webhooks (signed with HMAC-SHA256), optional PII removal and data retention.
+- **What competitors don't have:** a grounding score on every answer (share of the answer backed by its cited sources, no extra model call), an evaluation lab that runs a test set through every retrieval strategy and scores them, test questions generated from your own content, and every project served as an MCP server and as llms.txt.
 - **Design:** a transit-map identity. The Smart router is an interchange, each retrieval strategy is a coloured line (with its own letter and stroke pattern, so colour is never the only signal), and signal yellow marks only where you are and the route being travelled. Type is Overpass. The design was built with [Impeccable](https://github.com/pbakaus/impeccable) and passes its anti-pattern detector (`npx impeccable detect`). Product facts for future design work are in `apps/dashboard/PRODUCT.md`.
 
 ## Run it (Windows, macOS or Linux)
@@ -32,18 +33,6 @@ npm run dev          # dashboard on http://localhost:3000
 The first time you add knowledge, the local search model (all-MiniLM-L6-v2, about 23 MB) downloads once into `apps/dashboard/data/models`. Everything after that works offline.
 
 Without any AI key the assistant still works: it searches your content and replies with the best quoted sentences and citations.
-
-### Run the demo website too
-
-1. In the dashboard, open your project's **Install** page and copy the public key.
-2. Copy `apps/demo-store/.env.example` to `apps/demo-store/.env.local` and paste the key.
-3. Run both apps together:
-
-```bash
-npm run dev:all
-```
-
-4. In the dashboard, add `http://localhost:3001` as a **Website** source and `http://localhost:3001/api/products` as a **JSON API** source. Then open http://localhost:3001 and use the chat bubble.
 
 ### Neon and Vercel
 
@@ -67,8 +56,7 @@ Vercel limits to know: request bodies are capped at 4.5 MB, so larger uploads ne
 
 ```bash
 npm run build
-npm start            # dashboard
-npm run start:demo   # demo site (optional)
+npm start
 ```
 
 Set `NEXT_PUBLIC_REPO_URL` to your GitHub repo to show a GitHub link in the site header.

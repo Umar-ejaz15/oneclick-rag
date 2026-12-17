@@ -12,11 +12,12 @@ import {
   Trash2,
   UploadCloud,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, fmt, timeAgo, useApi } from "@/lib/client";
 import type { SourceRow } from "@/lib/types";
-import { Badge, Button, cn, Empty, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Switch, Textarea } from "./ui";
+import { SavedAnswers } from "./saved-answers";
+import { Badge, Button, cn, Empty, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Switch, Tabs, Textarea } from "./ui";
 
 type Tab = "files" | "website" | "text" | "api" | "database";
 
@@ -40,7 +41,7 @@ const INTERVALS = [
 
 const SYNCABLE = new Set(["website", "api", "postgres", "mysql", "mongodb"]);
 
-export function Knowledge({ projectId }: { projectId: string }) {
+function SourcesView({ projectId }: { projectId: string }) {
   const base = `/api/projects/${projectId}`;
   const busy = (d: { sources: SourceRow[] }) => d.sources.some((s) => s.status === "queued" || s.status === "processing");
   const { data, loading, refresh } = useApi<{ sources: SourceRow[] }>(`${base}/sources`, { poll: busy, interval: 1500 });
@@ -59,11 +60,6 @@ export function Knowledge({ projectId }: { projectId: string }) {
 
   return (
     <>
-      <PageHeader
-        title="Knowledge"
-        description="Everything your assistant knows. Each document is indexed three ways: as a table of contents for tree reasoning, as vectors, and for keyword search."
-      />
-
       <section className="mb-8 rounded-[8px] border border-border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
           <h2 className="text-[15px] font-semibold">Add knowledge</h2>
@@ -460,5 +456,34 @@ function TreeView({ base, source }: { base: string; source: SourceRow }) {
         {docs.length === 200 && <p className="text-xs text-muted-foreground">Showing the first 200 documents.</p>}
       </div>
     </div>
+  );
+}
+
+export function Knowledge({ projectId }: { projectId: string }) {
+  const [view, setView] = useState<"sources" | "answers">("sources");
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "answers") setView("answers");
+  }, []);
+  const { data } = useApi<{ pairs: unknown[] }>(`/api/projects/${projectId}/qa`);
+  return (
+    <>
+      <PageHeader
+        title="Knowledge"
+        description="Everything your assistant knows. Documents are indexed three ways (table of contents, vectors, keywords). Saved answers are used word for word, before any search."
+      />
+      <Tabs
+        className="mb-6"
+        value={view}
+        onChange={(v) => {
+          setView(v);
+          window.history.replaceState(null, "", v === "answers" ? "?tab=answers" : "?");
+        }}
+        tabs={[
+          { value: "sources", label: "Sources" },
+          { value: "answers", label: "Saved answers", count: data?.pairs.length },
+        ]}
+      />
+      {view === "sources" ? <SourcesView projectId={projectId} /> : <SavedAnswers projectId={projectId} />}
+    </>
   );
 }

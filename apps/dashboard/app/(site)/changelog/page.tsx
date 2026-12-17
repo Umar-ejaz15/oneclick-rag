@@ -2,6 +2,21 @@ export const metadata = { title: "Changelog" };
 
 const releases = [
   {
+    version: "1.3.0",
+    date: "18 December 2026",
+    items: [
+      "Inbox: visitors can ask for a person; you reply from the dashboard and the assistant pauses for that conversation. Filters for unanswered, thumbs down, leads and resolved.",
+      "Lead capture inside the chat: before the first question, after a few answers, or only when the assistant can't help. Leads page with CSV export.",
+      "Saved answers: your own wording, matched before any search. Write one from a coverage gap or with “Improve this answer” on any reply.",
+      "Grounding score on every answer: the share of the answer backed by the sources it cites, shown to visitors and tracked over time.",
+      "Insights: grouped top questions, coverage gaps, lines taken, most and never cited content, with period-over-period changes.",
+      "Evaluate: test sets run through every retrieval line, scored on expected terms, the right document, grounding and speed. Test questions can be written from your own content.",
+      "Integrations: an MCP server for Claude and Cursor, llms.txt and llms-full.txt, and signed webhooks for leads, handoffs, unanswered questions and negative feedback.",
+      "Privacy: optional removal of emails, phone, card and ID numbers, and automatic deletion of old conversations.",
+      "Conversation export as CSV or JSON. The demo store was removed: the repository now holds only the product.",
+    ],
+  },
+  {
     version: "1.1.0",
     date: "18 December 2026",
     items: [

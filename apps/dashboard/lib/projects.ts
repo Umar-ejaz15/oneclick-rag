@@ -46,7 +46,12 @@ export async function createProject(
 /** Settings as the dashboard sees them: API keys masked */
 export function publicSettings(s: ProjectSettings): ProjectSettings {
   const mask = (k: string) => (k ? `${k.slice(0, 4)}••••${k.slice(-4)}` : "");
-  return { ...s, llm: { ...s.llm, apiKey: mask(s.llm.apiKey) }, embeddings: { ...s.embeddings, apiKey: mask(s.embeddings.apiKey) } };
+  return {
+    ...s,
+    llm: { ...s.llm, apiKey: mask(s.llm.apiKey) },
+    embeddings: { ...s.embeddings, apiKey: mask(s.embeddings.apiKey) },
+    integrations: { ...s.integrations, webhookSecret: mask(s.integrations.webhookSecret) },
+  };
 }
 
 export const isMasked = (k: unknown) => typeof k === "string" && k.includes("••••");

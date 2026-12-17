@@ -17,7 +17,11 @@ export const GET = handler(async (_req: Request, { params }: { params: Promise<{
             (select count(*)::int from sources where project_id=$1 and conversation_id is null and status='ready') as ready_sources,
             (select count(*)::int from sources where project_id=$1 and conversation_id is null and status in ('queued','processing')) as busy_sources,
             (select count(*)::int from documents d join sources s on s.id=d.source_id where d.project_id=$1 and s.conversation_id is null) as documents,
-            (select coalesce(sum(token_count),0)::int from sections where project_id=$1 and conversation_id is null) as tokens`,
+            (select coalesce(sum(token_count),0)::int from sections where project_id=$1 and conversation_id is null) as tokens,
+            (select count(*)::int from conversations where project_id=$1 and status='handoff') as waiting,
+            (select count(*)::int from leads where project_id=$1) as leads,
+            (select count(*)::int from qa_pairs where project_id=$1) as saved_answers,
+            (select coalesce(avg(grounding),0)::float from messages where project_id=$1 and grounding is not null) as grounding`,
     [id],
   );
   const daily = await q<{ day: string; questions: number }>(

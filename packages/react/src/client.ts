@@ -1,11 +1,13 @@
-import type { ChatMessage, ChatSource, RetrievalInfo, WidgetConfig } from "./types";
+import type { ChatMessage, ChatSource, ConversationStatus, LeadInput, RetrievalInfo, WidgetConfig } from "./types";
+
+export type DoneEvent = { messageId: string | null; latencyMs?: number; grounding?: number | null; askLead?: boolean; offerHandoff?: boolean; handoff?: ConversationStatus };
 
 export type StreamHandlers = {
-  onMeta?: (meta: { conversationId: string; messageId: string }) => void;
+  onMeta?: (meta: { conversationId: string; messageId: string | null; handoff?: ConversationStatus }) => void;
   onRetrieval?: (info: RetrievalInfo) => void;
   onSources?: (sources: ChatSource[]) => void;
   onDelta?: (text: string) => void;
-  onDone?: (data: { messageId: string; latencyMs?: number }) => void;
+  onDone?: (data: DoneEvent) => void;
   onError?: (message: string) => void;
 };
 
@@ -35,10 +37,26 @@ export function createClient({ apiKey, baseUrl }: { apiKey: string; baseUrl?: st
       return fetch(`${base}/api/v1/config`, { headers }).then((r) => json<WidgetConfig>(r));
     },
 
-    getConversation(id: string): Promise<{ messages: ChatMessage[] }> {
+    getConversation(id: string): Promise<{ status: ConversationStatus; hasLead: boolean; messages: ChatMessage[] }> {
       return fetch(`${base}/api/v1/conversations/${encodeURIComponent(id)}`, { headers }).then((r) =>
-        json<{ messages: ChatMessage[] }>(r),
+        json<{ status: ConversationStatus; hasLead: boolean; messages: ChatMessage[] }>(r),
       );
+    },
+
+    submitLead(lead: LeadInput & { conversationId?: string | null; trigger?: string }) {
+      return fetch(`${base}/api/v1/leads`, {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify(lead),
+      }).then((r) => json<{ ok: true; id: string }>(r));
+    },
+
+    handoff(conversationId: string, cancel = false) {
+      return fetch(`${base}/api/v1/handoff`, {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ conversationId, cancel }),
+      }).then((r) => json<{ status: ConversationStatus; message?: string }>(r));
     },
 
     rate(messageId: string, rating: -1 | 0 | 1) {
@@ -109,7 +127,7 @@ function dispatch(raw: string, h: StreamHandlers) {
   const p = payload as Record<string, unknown>;
   switch (event) {
     case "meta":
-      h.onMeta?.(p as { conversationId: string; messageId: string });
+      h.onMeta?.(p as { conversationId: string; messageId: string | null; handoff?: ConversationStatus });
       break;
     case "retrieval":
       h.onRetrieval?.(p as unknown as RetrievalInfo);
@@ -121,7 +139,7 @@ function dispatch(raw: string, h: StreamHandlers) {
       h.onDelta?.(String(p.text ?? ""));
       break;
     case "done":
-      h.onDone?.(p as { messageId: string; latencyMs?: number });
+      h.onDone?.(p as DoneEvent);
       break;
     case "error":
       h.onError?.(String(p.message ?? "Something went wrong"));
