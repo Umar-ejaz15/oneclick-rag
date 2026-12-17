@@ -1,0 +1,278 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  Transit map world.
+  Ground: platform enamel. Ink: sign black. Signal yellow is reserved for
+  "you are here" and the route currently being travelled, never decoration.
+*/
+:root {
+  --background: #edeeea;
+  --foreground: #1d1d1b;
+  --card: #ffffff;
+  --muted: #e2e3de;
+  --muted-foreground: #565752;
+  --border: #d2d3cd;
+  --primary: #1d1d1b;
+  --primary-soft: #fff0bf;
+  --primary-foreground: #ffffff;
+  --signal: #ffc72c;
+  --signal-ink: #1d1d1b;
+  --sign: #2b2a27;
+  --sign-foreground: #f4f4ef;
+  --mint: #00843d;
+  --mint-soft: #dcefe2;
+  --amber: #9a5b00;
+  --amber-soft: #fff0bf;
+  --danger: #c8102e;
+  --danger-soft: #fbe2e6;
+  --marker: rgba(255, 199, 44, 0.6);
+  --code-bg: #2b2a27;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #1b1a18;
+  --foreground: #f1f1ec;
+  --card: #24231f;
+  --muted: #2e2d29;
+  --muted-foreground: #aaa9a1;
+  --border: #3b3a35;
+  --primary: #ffc72c;
+  --primary-soft: #3d3313;
+  --primary-foreground: #1d1d1b;
+  --sign: #11110f;
+  --sign-foreground: #f4f4ef;
+  --mint: #3fbf74;
+  --mint-soft: #16301f;
+  --amber: #f2b54b;
+  --amber-soft: #3d3313;
+  --danger: #ff6b7d;
+  --danger-soft: #3a1a1f;
+  --marker: rgba(255, 199, 44, 0.32);
+  --code-bg: #11110f;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-signal: var(--signal);
+  --color-signal-ink: var(--signal-ink);
+  --color-sign: var(--sign);
+  --color-sign-foreground: var(--sign-foreground);
+  --color-mint: var(--mint);
+  --color-mint-soft: var(--mint-soft);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-code: var(--code-bg);
+  --font-sans: "Overpass Variable", ui-sans-serif, sans-serif;
+  --font-display: "Overpass Variable", ui-sans-serif, sans-serif;
+  --font-mono: "Overpass Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+
+html {
+  background: var(--background);
+  color: var(--foreground);
+  scrollbar-color: var(--border) transparent;
+}
+body {
+  font-family: var(--font-sans);
+  font-size: 15.5px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  caret-color: var(--foreground);
+}
+:focus-visible {
+  outline: 3px solid var(--signal);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+::selection {
+  background: var(--marker);
+  color: inherit;
+}
+a {
+  text-underline-offset: 3px;
+}
+p,
+li,
+dd {
+  text-wrap: pretty;
+}
+
+/* The marker: an answer's exact source passage */
+.marker {
+  background: linear-gradient(100deg, transparent 0.6%, var(--marker) 2.2%, var(--marker) 97.5%, transparent 99%);
+  border-radius: 0.2em;
+  padding: 0.02em 0.14em;
+  margin: 0 -0.08em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="color"] {
+  -webkit-appearance: none;
+  appearance: none;
+  border: none;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+input[type="color"]::-webkit-color-swatch {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+input[type="color"]::-moz-color-swatch {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+input[type="range"] {
+  accent-color: var(--foreground);
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* Long-form docs and explainer pages */
+.prose-doc {
+  max-width: 58ch;
+  font-size: 16px;
+  line-height: 1.7;
+}
+.prose-doc h2 {
+  font-weight: 800;
+  font-size: 1.55rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin: 2.6em 0 0.6em;
+}
+.prose-doc h3 {
+  font-weight: 700;
+  font-size: 1.15rem;
+  margin: 2em 0 0.5em;
+}
+.prose-doc p,
+.prose-doc ul,
+.prose-doc ol {
+  margin: 0 0 1.05em;
+}
+.prose-doc ul {
+  list-style: disc;
+  padding-left: 1.3em;
+}
+.prose-doc ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+}
+.prose-doc li {
+  margin: 0.3em 0;
+}
+.prose-doc a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--signal);
+  text-decoration-thickness: 2px;
+}
+.prose-doc code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  background: var(--muted);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+.prose-doc pre {
+  margin: 0 0 1.3em;
+  padding: 14px 16px;
+  background: var(--code-bg);
+  color: #f1f1ec;
+  border-radius: 8px;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.prose-doc pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+}
+.prose-doc table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 1.4em;
+  font-size: 14px;
+  display: block;
+  overflow-x: auto;
+}
+.prose-doc th,
+.prose-doc td {
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  padding: 8px 12px 8px 0;
+  vertical-align: top;
+}
+.prose-doc th {
+  font-weight: 700;
+  border-bottom: 2px solid var(--foreground);
+}
+.prose-doc strong {
+  font-weight: 700;
+}
+.prose-doc .ocr-cite {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin: 0 2px;
+  padding: 0 4px;
+  vertical-align: 2px;
+  border-radius: 999px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+@keyframes travel {
+  from {
+    stroke-dashoffset: var(--len, 600);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

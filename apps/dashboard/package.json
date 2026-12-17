@@ -1,0 +1,44 @@
+{
+  "name": "dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-pgvector": "^0.1.3",
+    "@fontsource-variable/overpass": "^5.3.1",
+    "@fontsource/overpass-mono": "^5.3.1",
+    "@oneclick-rag/react": "*",
+    "bcryptjs": "^3.0.3",
+    "cheerio": "^1.2.0",
+    "jose": "^6.3.1",
+    "lucide-react": "^1.94.0",
+    "mammoth": "^1.13.1",
+    "mongodb": "^7.10.1",
+    "mysql2": "^3.27.0",
+    "next": "16.5.3",
+    "openai": "^7.77.0",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sonner": "^2.0.8",
+    "unpdf": "^3.1.0"
+  },
+  "optionalDependencies": {
+    "@huggingface/transformers": "^4.3.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^22",
+    "@types/pg": "^8.15.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.2.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~5.9.3"
+  }
+}

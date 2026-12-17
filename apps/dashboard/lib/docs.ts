@@ -1,0 +1,257 @@
+/** Public documentation. "#" headings become sections, "##" sub-sections */
+export type Doc = { slug: string; title: string; summary: string; body: string };
+
+export const DOCS: Doc[] = [
+  {
+    slug: "",
+    title: "Getting started",
+    summary: "Run the dashboard, make a project, and get your first cited answer.",
+    body: `# What you need
+Node.js 20.9 or newer. Nothing else: the database (Postgres with pgvector) runs inside the app, and the search model downloads once on first use.
+
+# Run it
+\`\`\`bash
+cd oneclick-rag
+npm install
+npm run dev
+\`\`\`
+Open http://localhost:3000, create an account, then create a project. A project is one assistant with its own knowledge, look and keys.
+
+# Add knowledge
+On the Knowledge page, upload a PDF or Word file, add your website's address, connect a JSON API or a database. Each source shows its progress and turns Ready when indexing finishes, usually within seconds.
+
+# Connect an AI model
+On the Settings page pick a provider and paste its key, then press Test connection. Google Gemini and Groq both have free tiers, and Ollama runs models on your own computer. Without a model the assistant still works: it searches and replies with the best quoted sentences, with citations.
+
+# Try it, then ship it
+Ask questions on the Playground page, choose a theme on the Appearance page, and copy the snippet from the Install page into your app. The next pages cover each of those in detail.`,
+  },
+  {
+    slug: "react",
+    title: "React component",
+    summary: "Add OneClickChat to a React or Next.js app.",
+    body: `# Install
+\`\`\`bash
+npm install @oneclick-rag/react
+\`\`\`
+Until the package is published to npm, install it from the project folder: \`npm install ../oneclick-rag/packages/react\`.
+
+# Add it to your layout
+\`\`\`tsx
+import { OneClickChat } from "@oneclick-rag/react";
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        {children}
+        <OneClickChat apiKey="pk_..." baseUrl="http://localhost:3000" />
+      </body>
+    </html>
+  );
+}
+\`\`\`
+The component is already a client component, so it can sit in a Next.js App Router layout as is.
+
+# Modes
+| Prop | What it does |
+|---|---|
+| mode="floating" | A launcher button in the corner that opens a chat window. The default. |
+| mode="inline" | Fills its parent element, for a help page or a sidebar. |
+| mode="fullscreen" | Covers the whole page. |
+
+# Props
+| Prop | Type | Notes |
+|---|---|---|
+| apiKey | string | Public key from the Install page. Required. |
+| baseUrl | string | Where your dashboard runs. |
+| theme | "dashboard", a theme name, or tokens | Defaults to the theme saved in the dashboard. |
+| themeOverrides | tokens | Applied last. |
+| colorScheme | "light", "dark", "auto" | Auto follows the visitor's system. |
+| botName, avatarUrl, welcomeTitle, welcomeMessage, placeholder | string | Override the dashboard's words. |
+| suggestedQuestions | string[] | Starter questions. |
+| position | "bottom-right", "bottom-left" | Floating mode only. |
+| showSources, allowUploads, showBranding | boolean | Override dashboard settings. |
+| defaultOpen, open, onOpenChange | | Control the floating window. |
+| metadata | object | Saved with each message, visible in Conversations. |
+| persist | boolean | Keep the conversation after reload. Default true. |
+| strategy | line name | Force one retrieval line, for testing. |
+| onMessage, onError | functions | Called when an answer finishes or fails. |`,
+  },
+  {
+    slug: "script-tag",
+    title: "Any website",
+    summary: "One script tag for WordPress, Shopify, plain HTML and the rest.",
+    body: `# The tag
+Paste this before the closing body tag:
+\`\`\`html
+<script src="http://localhost:3000/widget.js" data-key="pk_..." defer></script>
+\`\`\`
+The script is served by your own dashboard, so it always matches your version.
+
+# Options
+| Attribute | Values |
+|---|---|
+| data-theme | signal, cobalt, midnight, paper, glass, bloom, forest |
+| data-color-scheme | light, dark, auto |
+| data-mode | floating, inline (needs data-target) |
+| data-target | A CSS selector, such as #help-chat |
+| data-base-url | Only if the dashboard lives somewhere other than the script's address |
+
+# From JavaScript
+\`\`\`js
+const chat = window.OneClickRAG.init({
+  apiKey: "pk_...",
+  baseUrl: "http://localhost:3000",
+  themeOverrides: { primary: "#e11d48" },
+});
+chat.destroy();
+\`\`\``,
+  },
+  {
+    slug: "customizing",
+    title: "Customizing",
+    summary: "Five levels, from one prop to a fully custom interface.",
+    body: `# 1. Themes
+Seven built-in themes: signal, cobalt, midnight, paper, glass, bloom and forest. Leave the theme prop out to use the one chosen on the Appearance page; changes there go live without a redeploy.
+\`\`\`tsx
+<OneClickChat apiKey="pk_..." theme="midnight" colorScheme="auto" />
+\`\`\`
+
+# 2. Tokens
+Every visual decision is a token: primary, primaryText, background, surface, text, mutedText, border, highlight, headerBackground, headerText, userBubble, userText, radius, bubbleRadius, fontFamily, shadow, backdropBlur, launcherBackground, launcherText, launcherShape, width and height.
+\`\`\`tsx
+<OneClickChat apiKey="pk_..." themeOverrides={{ primary: "#e11d48", radius: 8, fontFamily: "inherit" }} />
+\`\`\`
+Each token is also a CSS variable. The widget sets them with zero specificity, so your stylesheet always wins:
+\`\`\`css
+.ocr-root { --ocr-primary: #e11d48; --ocr-radius: 8px; }
+\`\`\`
+
+# 3. Classes
+Add classes to any part: root, launcher, panel, header, messages, welcome, suggestion, message, userMessage, assistantMessage, sources, composer, input, sendButton, footer.
+\`\`\`tsx
+<OneClickChat apiKey="pk_..." classNames={{ panel: "shadow-2xl ring-1 ring-black/5", userMessage: "font-medium" }} />
+\`\`\`
+
+# 4. Replace parts
+Swap Launcher, Header, Welcome, Message or Composer for your own component. It receives the same props the built-in one gets.
+\`\`\`tsx
+import { OneClickChat, type HeaderProps } from "@oneclick-rag/react";
+
+function MyHeader({ title, onClose }: HeaderProps) {
+  return <div className="flex justify-between p-3"><b>{title}</b><button onClick={onClose}>Close</button></div>;
+}
+
+<OneClickChat apiKey="pk_..." components={{ Header: MyHeader }} />
+\`\`\`
+
+# 5. Headless
+Use the hook and render everything yourself. Set unstyled on the component to drop all built-in CSS instead.
+\`\`\`tsx
+const chat = useOneClickChat({ apiKey: "pk_...", baseUrl: "http://localhost:3000" });
+// chat.messages, chat.status, chat.sendMessage(text), chat.stop(), chat.reset(),
+// chat.rate(messageId, 1), chat.uploadFile(file), chat.config
+\`\`\``,
+  },
+  {
+    slug: "knowledge",
+    title: "Knowledge and sync",
+    summary: "Files, websites, APIs and databases, kept current automatically.",
+    body: `# Files
+PDF, Word (.docx), Markdown, plain text, HTML, CSV and JSON, up to 25 MB each. PDFs keep their pages as sections; Word, HTML and Markdown keep their headings. CSV and JSON rows each become a record.
+
+# Websites
+Enter an address and a page limit. The crawler reads sitemap.xml when there is one, stays on your domain, skips menus, headers and footers, and can be limited to one path such as /docs.
+
+# JSON APIs
+Any endpoint that returns a list. Set a data path (data.items) if the list is nested, an ID field so changes and deletions are tracked, and a link template such as https://shop.com/products/{slug} so answers link to the right page.
+
+# Databases
+PostgreSQL (including Supabase and Neon), MySQL or MariaDB, and MongoDB. Choose tables or collections, or leave the list empty to read up to 30. Use a read-only database user. Columns whose names look like passwords, tokens, hashes, secrets or card numbers are always skipped, and you can list more to leave out.
+
+# Auto sync
+Websites, APIs and databases can re-sync every 15 minutes, hourly, every 6 hours or daily. Every document has a content hash, so only changed documents are re-indexed and removed ones are deleted.
+
+# Sync on save
+Call this from your backend right after data changes:
+\`\`\`js
+await fetch("http://localhost:3000/api/v1/sync", {
+  method: "POST",
+  headers: { Authorization: "Bearer " + process.env.ONECLICK_SECRET_KEY },
+});
+\`\`\`
+
+# Visitor uploads
+Turn on Let visitors attach documents in Settings. An uploaded file is only searchable inside that visitor's own conversation.`,
+  },
+  {
+    slug: "api",
+    title: "HTTP API",
+    summary: "Every endpoint the widget uses, open to your own code.",
+    body: `# Keys
+Public keys (pk_) are safe in browser code and only allow chatting. Secret keys (sk_) manage knowledge and belong on your server. Send the public key as the x-api-key header and the secret key as Authorization: Bearer.
+
+# Endpoints
+| Method | Path | Key | Purpose |
+|---|---|---|---|
+| GET | /api/v1/config | public | Appearance saved in the dashboard |
+| POST | /api/v1/chat | public | Ask a question; streams the answer |
+| GET | /api/v1/conversations/:id | public | Restore a conversation |
+| POST | /api/v1/feedback | public | Rate an answer -1, 0 or 1 |
+| POST | /api/v1/upload | public | Visitor upload, when enabled |
+| GET, POST | /api/v1/sources | secret | List sources, upload a file, add a website, API or database |
+| POST | /api/v1/sync | secret | Re-sync one source or all of them |
+| GET | /widget.js | none | The script-tag build |
+
+# Streaming chat
+\`\`\`bash
+curl -N -X POST http://localhost:3000/api/v1/chat \\
+  -H "x-api-key: pk_..." -H "content-type: application/json" \\
+  -d '{"message":"What is your refund policy?","conversationId":"c_test_123456"}'
+\`\`\`
+The response is Server-Sent Events, in this order:
+| Event | Data |
+|---|---|
+| meta | conversationId, messageId |
+| retrieval | strategy, label, reason: which line was taken and why |
+| sources | the passages, each with title, section, url and snippet |
+| delta | a piece of answer text |
+| done | messageId, latencyMs |
+| error | message |
+
+# Upload from your server
+\`\`\`bash
+curl -X POST http://localhost:3000/api/v1/sources \\
+  -H "Authorization: Bearer sk_..." -F "file=@handbook.pdf"
+\`\`\``,
+  },
+  {
+    slug: "self-hosting",
+    title: "Self-hosting",
+    summary: "Production builds, settings and keeping it secure.",
+    body: `# Build and run
+\`\`\`bash
+npm run build
+npm start
+\`\`\`
+
+# Settings
+Put these in apps/dashboard/.env.local. All are optional.
+| Variable | What it does |
+|---|---|
+| LLM_BASE_URL, LLM_API_KEY, LLM_MODEL | A default AI model for every project |
+| DATABASE_URL | Use a hosted Postgres with pgvector instead of the built-in one |
+| DATA_DIR | Where the built-in database, uploads and search model live |
+| AUTH_SECRET | Signs login sessions; generated automatically if missing |
+| COOKIE_SECURE | Set to 1 when the dashboard is served over https |
+
+# Security
+Limit which websites may use a public key under Settings, Allowed domains. Each visitor is rate limited per minute. API keys for models and databases stay on the server and are masked in the dashboard.
+
+# Reset
+Stop the server and delete apps/dashboard/data to start from nothing.`,
+  },
+];
+
+export const docBySlug = (slug: string) => DOCS.find((d) => d.slug === slug);
