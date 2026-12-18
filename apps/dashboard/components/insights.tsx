@@ -111,7 +111,7 @@ export function Insights({ projectId }: { projectId: string; publicKey?: string 
               )}
             </Section>
 
-            <Section title="Lines taken" description="Which retrieval strategy answered, with its grounding and speed.">
+            <Section title="Lines taken" description="The routes the Smart router took, with grounding and speed.">
               {totalStrat === 0 ? (
                 <p className="text-sm text-muted-foreground">No answers in this period.</p>
               ) : (

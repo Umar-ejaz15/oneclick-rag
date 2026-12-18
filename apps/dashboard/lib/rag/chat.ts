@@ -1,6 +1,6 @@
 import { one, q } from "../db";
 import { newId } from "../ids";
-import type { ProjectRow, Strategy } from "../types";
+import type { ProjectRow } from "../types";
 import { groundingScore } from "../features/grounding";
 import { redactText } from "../features/pii";
 import { matchQa } from "../features/qa";
@@ -15,7 +15,6 @@ export type ChatInput = {
   visitorId?: string;
   metadata?: Record<string, unknown>;
   origin?: string | null;
-  strategy?: Strategy;
 };
 
 const VALID_ID = /^[A-Za-z0-9_-]{6,64}$/;
@@ -102,7 +101,7 @@ export function chatStream(project: ProjectRow, input: ChatInput): ReadableStrea
         send("meta", { conversationId: input.conversationId, messageId });
 
         // 1. Your own written answers come first
-        const saved = input.strategy ? null : await matchQa(project, input.message);
+        const saved = await matchQa(project, input.message);
         if (saved) {
           const info = { strategy: "qa", label: "Saved answer", reason: `Matched your saved question "${saved.question}" (${Math.round(saved.score * 100)}% similar).`, ms: Date.now() - t0 };
           send("retrieval", info);
@@ -126,7 +125,6 @@ export function chatStream(project: ProjectRow, input: ChatInput): ReadableStrea
         const r = await retrieve(project, { projectId: project.id, conversationId: input.conversationId }, input.message, {
           llm,
           history,
-          strategy: input.strategy,
         });
         const sources = toPublicSources(r.contexts, r.query);
         send("retrieval", { strategy: r.strategy, label: r.label, reason: r.reason, ms: r.ms });

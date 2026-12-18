@@ -21,6 +21,15 @@ import { Badge, Button, cn, Empty, Field, Input, Modal, MoreOptions, PageHeader,
 
 type Tab = "files" | "website" | "text" | "api" | "database";
 
+/** When to use each kind of source, in one sentence */
+const TAB_HELP: Record<Tab, string> = {
+  website: "Start here. Most assistants need nothing else: every public page of your site is read and kept up to date daily.",
+  files: "For documents that aren't on your website: manuals, price lists, policies as PDF, Word, Markdown or CSV.",
+  text: "For facts that aren't written anywhere yet: holiday hours, internal rules, a quick FAQ. Type or paste them here.",
+  api: "For data that changes all day, like products, stock or listings. Point it at a URL that returns JSON; it re-reads it on a schedule. Skip this if your website already shows that data.",
+  database: "Same as live data, read straight from your database. Only for developers; use a read-only login.",
+};
+
 const typeIcon: Record<string, typeof FileText> = {
   file: FileText,
   text: NotebookPen,
@@ -46,7 +55,7 @@ function SourcesView({ projectId }: { projectId: string }) {
   const busy = (d: { sources: SourceRow[] }) => d.sources.some((s) => s.status === "queued" || s.status === "processing");
   const { data, loading, refresh } = useApi<{ sources: SourceRow[] }>(`${base}/sources`, { poll: busy, interval: 1500 });
   const { data: proj } = useApi<{ resolved: { fullContextBudget: number } }>(base);
-  const [tab, setTab] = useState<Tab>("files");
+  const [tab, setTab] = useState<Tab>("website");
   const [tree, setTree] = useState<SourceRow | null>(null);
   const sources = data?.sources ?? [];
   const tokens = sources.reduce((n, s) => n + (s.token_count || 0), 0);
@@ -67,15 +76,16 @@ function SourcesView({ projectId }: { projectId: string }) {
             value={tab}
             onChange={setTab}
             options={[
-              { value: "files", label: "Files" },
               { value: "website", label: "Website" },
-              { value: "text", label: "Text" },
-              { value: "api", label: "JSON API" },
+              { value: "files", label: "Files" },
+              { value: "text", label: "Extra info" },
+              { value: "api", label: "Live data (API)" },
               { value: "database", label: "Database" },
             ]}
           />
         </div>
         <div className="p-5 sm:p-6">
+          <p className="mb-4 max-w-[70ch] text-[13.5px] text-muted-foreground">{TAB_HELP[tab]}</p>
           {tab === "files" && <FilesForm base={base} onDone={refresh} />}
           {tab === "website" && <WebsiteForm onAdd={add} />}
           {tab === "text" && <TextForm onAdd={add} />}

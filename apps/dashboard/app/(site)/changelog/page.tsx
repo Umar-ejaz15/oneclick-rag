@@ -2,6 +2,20 @@ export const metadata = { title: "Changelog" };
 
 const releases = [
   {
+    version: "1.4.0",
+    date: "18 December 2026",
+    items: [
+      "One way to answer: the Smart router decides for every question. The strategy picker and compare view are gone from the Playground and Settings.",
+      "24 new chat options: text size, spacing, header and answer styles, chip or list starter questions, three message-box styles, six chat-button icons, button size and position, opening animations, a teaser bubble, auto-open, timestamps, and switches for every detail under answers.",
+      "Appearance is organised in five tabs (Style, Layout, Words, Chat button, Details), with a live preview of the real floating widget.",
+      "New landing page: a live chat in the hero, a customizer that styles a real widget and writes the code, an interactive feature tour and answers to common questions.",
+      "Knowledge opens on Website and explains each source. Text is now Extra info.",
+      "JSON APIs: every page is read automatically (next links, page numbers or offsets), nested fields become readable lines, and record links are picked up.",
+      "Websites behind sign-in middleware (like Clerk) no longer fail with “fetch failed”; errors now say what went wrong.",
+      "DeepSeek is the default AI model; full-context reading is sized from the model's context window.",
+    ],
+  },
+  {
     version: "1.3.0",
     date: "18 December 2026",
     items: [

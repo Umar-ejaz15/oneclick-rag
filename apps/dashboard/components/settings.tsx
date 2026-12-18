@@ -1,23 +1,14 @@
 "use client";
 
 import { ExternalLink } from "lucide-react";
-import { LineBullet, LineSample } from "./line";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, useApi } from "@/lib/client";
 import { PROVIDERS } from "@/lib/providers";
-import type { LlmProvider, ProjectSettings, Strategy } from "@/lib/types";
+import type { LlmProvider, ProjectSettings } from "@/lib/types";
 import { Button, cn, Field, Input, MoreOptions, PageHeader, Section, Select, Spinner, Switch, Textarea } from "./ui";
 
-const STRATEGIES: { value: Strategy; title: string; text: string }[] = [
-  { value: "smart", title: "Smart (recommended)", text: "Reads everything when it fits, navigates the table of contents when it doesn't, and falls back to search when unsure." },
-  { value: "full-context", title: "Full context", text: "Always gives the model all content. Most complete, but slow and costly for large knowledge." },
-  { value: "tree", title: "Tree reasoning", text: "Vectorless. The AI reads each document's outline and picks sections, like a person using a contents page." },
-  { value: "hybrid", title: "Hybrid search", text: "Vector similarity and keyword search, fused. Fast and good for large or row-shaped data.",  },
-  { value: "vector", title: "Vector search", text: "Classic RAG. Kept mainly for comparison.",  },
-  { value: "keyword", title: "Keyword search", text: "Exact words only. Useful for codes, SKUs and names." },
-];
 
 type ProjectResp = { project: { name: string; settings: ProjectSettings }; resolved?: { model: string | null; modelLabel: string | null; fullContextBudget: number } };
 
@@ -232,27 +223,9 @@ export function Settings({ projectId }: { projectId: string }) {
 
         <MoreOptions label="Advanced: retrieval, search model and limits">
           <div className="space-y-8">
-            <div>
-              <h3 className="text-[14px] font-bold">How answers are found</h3>
-              <p className="mb-3 text-[13px] text-muted-foreground">Smart picks the best line for every question. Compare them on the Evaluate page before changing it.</p>
-              <div className="grid gap-3 md:grid-cols-2">
-                {STRATEGIES.map((st) => (
-                  <button
-                    key={st.value}
-                    type="button"
-                    onClick={() => up("retrieval", { strategy: st.value })}
-                    aria-pressed={s.retrieval.strategy === st.value}
-                    className={cn("flex gap-3 rounded-[8px] border-2 p-4 text-left transition", s.retrieval.strategy === st.value ? "border-foreground bg-primary-soft" : "border-border hover:border-foreground/40")}
-                  >
-                    <LineBullet id={st.value} size={26} />
-                    <span>
-                      <span className="flex items-center gap-2 text-sm font-bold">{st.title}<LineSample id={st.value} width={34} /></span>
-                      <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{st.text}</span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
+            <p className="text-[13px] text-muted-foreground">
+              Answers always go through the Smart router: it reads small knowledge bases in full, lets the AI navigate the table of contents of larger ones, and falls back to hybrid search. Nothing to choose.
+            </p>
             <div className="grid gap-5 md:grid-cols-2">
               <Field label="Read in full below (tokens)" htmlFor="budget" hint={`Automatic: ${(data?.resolved?.fullContextBudget ?? 0).toLocaleString()} tokens, sized from the model's context window.`}>
                 <Input id="budget" type="number" min={0} step={1000} placeholder="Automatic" value={s.retrieval.fullContextBudget || ""} onChange={(e) => up("retrieval", { fullContextBudget: Number(e.target.value) })} />

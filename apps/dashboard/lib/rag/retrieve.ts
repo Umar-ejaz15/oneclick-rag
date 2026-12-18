@@ -291,7 +291,8 @@ export async function retrieve(
 ): Promise<Retrieval> {
   const t0 = Date.now();
   const s = project.settings.retrieval;
-  const strategy = opts.strategy ?? s.strategy;
+  // One way for everyone: the Smart router. A forced line is only used internally (tests, the MCP search tool)
+  const strategy = opts.strategy ?? "smart";
   const k = s.topK;
   const size = await contentSize(scope);
   const done = (r: Omit<Retrieval, "ms">): Retrieval => ({ ...r, ms: Date.now() - t0 });

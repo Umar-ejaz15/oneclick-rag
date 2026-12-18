@@ -75,7 +75,10 @@ The component is already a client component, so it can sit in a Next.js App Rout
 | defaultOpen, open, onOpenChange | | Control the floating window. |
 | metadata | object | Saved with each message, visible in Conversations. |
 | persist | boolean | Keep the conversation after reload. Default true. |
-| strategy | line name | Force one retrieval line, for testing. |
+| headerSubtitle, disclaimer, teaser | string | Line under the name, small print above the input, speech bubble next to the closed button. |
+| showTimestamps, showAvatars, showFeedback, showCopy, showRoute, showGrounding, showStatusDot | boolean | What appears around each answer. |
+| autoOpenSeconds | number | Open by itself after N seconds, once per visit. 0 = never. |
+| hideOnMobile | boolean | Hide the floating chat on phones. |
 | onMessage, onError | functions | Called when an answer finishes or fails. |`,
   },
   {
@@ -119,9 +122,22 @@ Seven built-in themes: signal, cobalt, midnight, paper, glass, bloom and forest.
 \`\`\`
 
 # 2. Tokens
-Every visual decision is a token: primary, primaryText, background, surface, text, mutedText, border, highlight, headerBackground, headerText, userBubble, userText, radius, bubbleRadius, fontFamily, shadow, backdropBlur, launcherBackground, launcherText, launcherShape, width and height.
+Every visual decision is a token.
+
+| Group | Tokens |
+|---|---|
+| Colours | primary, primaryText, background, surface, text, mutedText, border, highlight, headerBackground, headerText, userBubble, userText, launcherBackground, launcherText |
+| Shape | radius, bubbleRadius, borderWidth, shadow, backdropBlur, width, height |
+| Type and spacing | fontFamily, fontSize, density ("compact", "comfortable", "spacious") |
+| Layout | headerStyle ("solid", "minimal"), messageStyle ("plain", "bubbles"), suggestionStyle ("list", "chips"), inputStyle ("filled", "outlined", "underline") |
+| Chat button | launcherShape ("squircle", "circle", "pill"), launcherIcon ("chat", "sparkle", "help", "headset", "book", "avatar"), launcherSize, offsetX, offsetY, animation ("pop", "slide", "fade", "none") |
+
 \`\`\`tsx
-<OneClickChat apiKey="pk_..." themeOverrides={{ primary: "#e11d48", radius: 8, fontFamily: "inherit" }} />
+<OneClickChat
+  apiKey="pk_..."
+  themeOverrides={{ primary: "#e11d48", radius: 8, density: "compact", messageStyle: "bubbles", launcherIcon: "sparkle" }}
+  teaser="Questions about delivery? Ask me."
+/>
 \`\`\`
 Each token is also a CSS variable. The widget sets them with zero specificity, so your stylesheet always wins:
 \`\`\`css
@@ -214,7 +230,7 @@ The response is Server-Sent Events, in this order:
 | Event | Data |
 |---|---|
 | meta | conversationId, messageId |
-| retrieval | strategy, label, reason: which line was taken and why |
+| retrieval | strategy, label, reason: which route the Smart router took and why |
 | sources | the passages, each with title, section, url and snippet |
 | delta | a piece of answer text |
 | done | messageId, latencyMs |

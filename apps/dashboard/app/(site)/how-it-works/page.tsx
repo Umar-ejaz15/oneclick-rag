@@ -62,9 +62,9 @@ export default function HowItWorks() {
 
           <section className="prose-doc mt-14">
             <h2>Indexing once, three ways</h2>
-            <p>Every document is stored as a section tree for tree reasoning, as overlapping passages with embeddings for vector search, and as a full-text index for keyword search. Switching lines never requires re-indexing, which is what makes a fair side-by-side comparison possible.</p>
+            <p>Every document is stored as a section tree for tree reasoning, as overlapping passages with embeddings for vector search, and as a full-text index for keyword search. The router can take any line for any question without re-indexing.</p>
             <h2>Measuring it</h2>
-            <p>The dashboard playground has a Compare strategies view. One question runs through all six options (the router, the three lines, and plain vector and keyword search as baselines) and each column shows the line taken, time, tokens read, passages found and the written answer. Ratings and unanswered questions in Conversations complete the picture.</p>
+            <p>Nobody has to pick a line: the Smart router decides per question, and every answer records the route, its grounding score and its speed. The Evaluate page runs a set of test questions (yours, or written from your content) and scores the results; Insights shows grounding and coverage gaps from real visitors.</p>
             <h2>Background reading</h2>
             <ul>
               <li><a href="https://github.com/VectifyAI/PageIndex">PageIndex</a>: vectorless, reasoning-based retrieval over a document tree.</li>

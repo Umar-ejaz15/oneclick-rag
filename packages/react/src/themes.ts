@@ -24,6 +24,18 @@ const base: ThemeTokens = {
   launcherShape: "squircle",
   width: 400,
   height: 640,
+  fontSize: 14.5,
+  density: "comfortable",
+  headerStyle: "solid",
+  messageStyle: "plain",
+  suggestionStyle: "list",
+  inputStyle: "filled",
+  launcherIcon: "chat",
+  launcherSize: 58,
+  offsetX: 20,
+  offsetY: 20,
+  animation: "pop",
+  borderWidth: 1,
 };
 
 /** The default: wayfinding-sign black, white and signal yellow */
@@ -91,6 +103,10 @@ export const themes: Record<ThemeName, ThemeTokens> = {
     shadow: "0 1px 0 rgba(0,0,0,0.04), 0 18px 40px -20px rgba(0,0,0,0.35)",
     launcherBackground: "#111111",
     launcherShape: "circle",
+    headerStyle: "minimal",
+    inputStyle: "underline",
+    suggestionStyle: "list",
+    launcherIcon: "book",
   },
   glass: {
     ...base,
@@ -110,6 +126,9 @@ export const themes: Record<ThemeName, ThemeTokens> = {
     shadow: "0 30px 80px -24px rgba(11, 21, 48, 0.45), inset 0 1px 0 rgba(255,255,255,0.8)",
     launcherBackground: "#0E6BFF",
     launcherShape: "circle",
+    inputStyle: "outlined",
+    animation: "fade",
+    suggestionStyle: "chips",
   },
   bloom: {
     ...base,
@@ -127,6 +146,10 @@ export const themes: Record<ThemeName, ThemeTokens> = {
     bubbleRadius: 22,
     launcherBackground: "#BF2C62",
     launcherShape: "pill",
+    messageStyle: "bubbles",
+    suggestionStyle: "chips",
+    launcherIcon: "sparkle",
+    animation: "slide",
   },
   forest: {
     ...base,
@@ -145,6 +168,8 @@ export const themes: Record<ThemeName, ThemeTokens> = {
     launcherBackground: "#13241D",
     launcherText: "#BEF264",
     launcherShape: "squircle",
+    launcherIcon: "help",
+    density: "spacious",
   },
 };
 
@@ -197,6 +222,11 @@ export function themeToCssVars(t: ThemeTokens): Record<string, string> {
     "--ocr-launcher-text": t.launcherText,
     "--ocr-width": `${t.width}px`,
     "--ocr-height": `${t.height}px`,
+    "--ocr-font-size": `${t.fontSize ?? 14.5}px`,
+    "--ocr-launcher-size": `${t.launcherSize ?? 58}px`,
+    "--ocr-offset-x": `${t.offsetX ?? 20}px`,
+    "--ocr-offset-y": `${t.offsetY ?? 20}px`,
+    "--ocr-border-width": `${t.borderWidth ?? 1}px`,
   };
 }
 

@@ -104,3 +104,23 @@ export const PinIcon = () => (
     <path d="M7 4h10M9 4v6l-3 4h12l-3-4V4M12 14v6" />
   </S>
 );
+export const SparkleIcon = () => (
+  <S>
+    <path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z" />
+    <path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" />
+  </S>
+);
+export const HelpIcon = () => (
+  <S>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M9.6 9.4a2.5 2.5 0 014.8.9c0 1.7-2.4 2.1-2.4 3.6M12 16.8v.1" />
+  </S>
+);
+export const HeadsetIcon = () => (
+  <S>
+    <path d="M4.5 14v-2a7.5 7.5 0 0115 0v2" />
+    <rect x="3.5" y="13" width="4" height="6" rx="1.6" />
+    <rect x="16.5" y="13" width="4" height="6" rx="1.6" />
+    <path d="M18.5 19c0 1.2-1.5 2-4 2" />
+  </S>
+);

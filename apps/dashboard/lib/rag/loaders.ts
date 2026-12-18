@@ -82,14 +82,69 @@ const isProbablyText = (b: Buffer) => !b.subarray(0, 2000).includes(0);
 
 /* ---------------- Website crawler ---------------- */
 
+const UA = "Mozilla/5.0 (compatible; OneClickRAG-Bot/1.0; +knowledge sync)";
+const AUTH_HOST = /clerk\.|clerk\.accounts\.dev|auth0\.com|okta\.com|login\.|signin\.|accounts\.google\.com|\/sign-?in|\/login/i;
+
+/** Plain-language reason for a network failure, instead of "fetch failed" */
+export function explainFetchError(e: unknown, url: string): string {
+  const err = e as Error & { cause?: { code?: string; message?: string } };
+  const code = err.cause?.code ?? "";
+  const msg = `${err.message} ${err.cause?.message ?? ""}`;
+  const host = (() => {
+    try {
+      return new URL(url).host;
+    } catch {
+      return url;
+    }
+  })();
+  if (/ENOTFOUND|EAI_AGAIN/.test(code)) return `${host} doesn't exist or can't be found. Check the address.`;
+  if (/ECONNREFUSED/.test(code)) return `${host} refused the connection. Is the site online?`;
+  if (/CERT|SSL|TLS/i.test(code + msg)) return `${host} has an SSL certificate problem.`;
+  if (/timeout|aborted/i.test(msg) || err.name === "TimeoutError") return `${host} took too long to answer.`;
+  if (/redirect/i.test(msg)) return `${host} keeps redirecting (usually a sign-in page). Make the pages public, or add the content as files or text instead.`;
+  return err.message;
+}
+
+/**
+ * Fetch a page like a browser would: keeps cookies across redirects and follows them itself, so
+ * sign-in handshakes (Clerk, Auth0…) that bounce between domains don't loop forever.
+ * If a page sends us to a sign-in service, it retries once as a non-browser request, which such
+ * middleware lets through for public pages.
+ */
 async function fetchText(url: string, timeoutMs = 15000) {
-  const res = await fetch(url, {
-    headers: { "user-agent": "OneClickRAG-Bot/1.0 (+knowledge sync)", accept: "text/html,application/xhtml+xml,application/xml,text/plain,*/*" },
-    redirect: "follow",
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  if (!res.ok) throw new Error(`${url} returned ${res.status}`);
-  return { text: await res.text(), type: res.headers.get("content-type") ?? "", finalUrl: res.url || url };
+  const attempt = async (accept: string): Promise<{ authRedirect: string } | { text: string; type: string; finalUrl: string }> => {
+    const jar = new Map<string, string>();
+    let current = url;
+    for (let hop = 0; hop < 8; hop++) {
+      const res = await fetch(current, {
+        headers: { "user-agent": UA, accept, ...(jar.size ? { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") } : {}) },
+        redirect: "manual",
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      for (const c of res.headers.getSetCookie?.() ?? []) {
+        const [pair] = c.split(";");
+        const i = pair.indexOf("=");
+        if (i > 0) jar.set(pair.slice(0, i).trim(), pair.slice(i + 1).trim());
+      }
+      if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
+        const next = new URL(res.headers.get("location")!, current).toString();
+        if (AUTH_HOST.test(next)) return { authRedirect: next };
+        current = next;
+        continue;
+      }
+      if (!res.ok) throw new Error(`${current} returned ${res.status}${res.status === 401 || res.status === 403 ? " (the page needs a login or blocks bots)" : ""}`);
+      return { text: await res.text(), type: res.headers.get("content-type") ?? "", finalUrl: current };
+    }
+    throw new Error("too many redirects");
+  };
+  try {
+    let r = await attempt("text/html,application/xhtml+xml,application/xml,text/plain,*/*");
+    if ("authRedirect" in r) r = await attempt("*/*");
+    if ("authRedirect" in r) throw new Error(`redirects to a sign-in page (${new URL(String(r.authRedirect)).host})`);
+    return r as { text: string; type: string; finalUrl: string };
+  } catch (e) {
+    throw new Error(explainFetchError(e, url));
+  }
 }
 
 function normalizeUrl(href: string, base: string): string | null {
@@ -149,7 +204,7 @@ export async function crawl(startUrl: string, maxPages: number, report: Report, 
       await report(`Read ${docs.length} of up to ${limit} pages`);
     } catch (e) {
       failures.push(url);
-      if (url === start && !docs.length && queue.length <= 1) throw new Error(`Couldn't open ${url}: ${(e as Error).message}`);
+      if (url === start && !docs.length && queue.length <= 1) throw new Error(`Couldn't open ${url}. ${(e as Error).message}`);
     }
   }
   if (!docs.length) throw new Error(`No readable pages found at ${start}${failures.length ? ` (${failures.length} failed)` : ""}`);
@@ -179,19 +234,83 @@ function findArray(data: unknown, pathStr?: string): unknown[] | null {
 
 const asRecord = (r: unknown): Record<string, unknown> => (r && typeof r === "object" ? (r as Record<string, unknown>) : { value: r });
 
+const get = (o: unknown, path: string): unknown => path.split(".").reduce<unknown>((cur, k) => (cur && typeof cur === "object" ? (cur as Record<string, unknown>)[k] : undefined), o);
+const num = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" && /^\d+$/.test(v) ? Number(v) : null);
+
+/**
+ * Where the next page is, for the common API styles:
+ * a "next" link in the body or Link header, page/total_pages, or skip/limit/total (offset).
+ */
+function nextPageUrl(current: string, data: unknown, res: Response, got: number): string | null {
+  // 1. An explicit next link
+  for (const p of ["next", "links.next", "next_page_url", "nextPage", "meta.next", "paging.next", "pagination.next", "_links.next.href", "info.next"]) {
+    const v = get(data, p);
+    if (typeof v === "string" && v) return new URL(v, current).toString();
+  }
+  const link = res.headers.get("link");
+  const m = link?.match(/<([^>]+)>\s*;\s*rel="?next"?/i);
+  if (m) return new URL(m[1], current).toString();
+  const u = new URL(current);
+  // 2. Offset style: { total, skip, limit } or { total, offset, limit }
+  const total = num(get(data, "total") ?? get(data, "count") ?? get(data, "meta.total") ?? get(data, "pagination.total"));
+  const skip = num(get(data, "skip") ?? get(data, "offset") ?? get(data, "meta.offset"));
+  const limit = num(get(data, "limit") ?? get(data, "meta.limit")) ?? got;
+  if (total !== null && skip !== null && limit) {
+    const next = skip + limit;
+    if (next >= total || got === 0) return null;
+    u.searchParams.set(get(data, "offset") !== undefined ? "offset" : "skip", String(next));
+    u.searchParams.set("limit", String(limit));
+    return u.toString();
+  }
+  // 3. Page style: { page, total_pages } / { current_page, last_page } / { meta: { page, pages } }
+  const page = num(get(data, "page") ?? get(data, "current_page") ?? get(data, "meta.page") ?? get(data, "meta.current_page") ?? get(data, "pagination.page"));
+  const pages = num(get(data, "total_pages") ?? get(data, "totalPages") ?? get(data, "last_page") ?? get(data, "meta.pages") ?? get(data, "meta.total_pages") ?? get(data, "meta.last_page") ?? get(data, "pagination.pages"));
+  if (page !== null && pages !== null) {
+    if (page >= pages || got === 0) return null;
+    u.searchParams.set(get(data, "current_page") !== undefined || get(data, "meta.current_page") !== undefined ? "page" : "page", String(page + 1));
+    return u.toString();
+  }
+  return null;
+}
+
 async function loadApi(c: Record<string, unknown>, report: Report): Promise<ParsedDoc[]> {
   const url = String(c.url ?? "");
   if (!/^https?:\/\//.test(url)) throw new Error("API address must start with http:// or https://");
-  const headers: Record<string, string> = { accept: "application/json" };
+  const headers: Record<string, string> = { accept: "application/json", "user-agent": UA };
   if (c.authHeader) headers.authorization = String(c.authHeader);
-  const res = await fetch(url, { headers, signal: AbortSignal.timeout(20000) });
-  if (!res.ok) throw new Error(`The API returned ${res.status}`);
-  const data = await res.json();
-  const arr = findArray(data, (c.dataPath as string) || undefined);
-  if (!arr) throw new Error("Couldn't find a list of records in the response. Set the data path, e.g. data.items");
+  const maxRecords = Math.max(1, Math.min(Number(c.maxRecords ?? 5000), 20000));
+  const records: unknown[] = [];
+  const seenPages = new Set<string>();
+  let current: string | null = url;
+  let pages = 0;
+  while (current && !seenPages.has(current) && pages < 50 && records.length < maxRecords) {
+    seenPages.add(current);
+    let res: Response;
+    try {
+      res = await fetch(current, { headers, signal: AbortSignal.timeout(20000) });
+    } catch (e) {
+      throw new Error(explainFetchError(e, current));
+    }
+    if (!res.ok) {
+      if (pages > 0) break; // keep what we have if a later page fails
+      throw new Error(`The API returned ${res.status}${res.status === 401 || res.status === 403 ? ": it needs a login. Add the Authorization header under More options." : ""}`);
+    }
+    const ctype = res.headers.get("content-type") ?? "";
+    const data = await res.json().catch(() => {
+      throw new Error(ctype.includes("html") ? "That address returns a web page, not JSON. Add it as a Website instead." : "The response isn't valid JSON.");
+    });
+    const arr = findArray(data, (c.dataPath as string) || undefined);
+    if (!arr) {
+      if (pages > 0) break;
+      throw new Error("Couldn't find a list of records in the response. Set the data path under More options, e.g. data.items");
+    }
+    records.push(...arr);
+    pages++;
+    await report(`Fetched ${records.length} records${pages > 1 ? ` from ${pages} pages` : ""}`);
+    current = arr.length ? nextPageUrl(current, data, res, arr.length) : null;
+  }
   const collection = String(c.collection || new URL(url).pathname.split("/").filter(Boolean).pop() || "records");
-  await report(`Fetched ${arr.length} records`);
-  return arr.slice(0, 10000).map((r, i) =>
+  return records.slice(0, maxRecords).map((r, i) =>
     recordToDoc(asRecord(r), {
       collection,
       index: i + 1,

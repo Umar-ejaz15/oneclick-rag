@@ -7,14 +7,14 @@ import { LineBullet } from "./line";
 import { RouteMap } from "./route-map";
 import { cn } from "./ui";
 
-type Row = { id: string; question: string; via: "smart" | "tree" | "hybrid" | "full-context"; custom?: boolean };
+type Row = { id: string; question: string; via: "smart"; custom?: boolean };
 type Result = { status: "running" | "done" | "error"; retrieval?: RetrievalInfo; sources: ChatSource[]; answer: string; ms?: number; error?: string };
 
 const ROWS: Row[] = [
   { id: "r1", question: "How do I add the chat to my Next.js app?", via: "smart" },
-  { id: "r2", question: "What is vectorless tree reasoning?", via: "tree" },
-  { id: "r3", question: "Can I use my own theme?", via: "hybrid" },
-  { id: "r4", question: "Which databases can it sync with?", via: "full-context" },
+  { id: "r2", question: "What is vectorless tree reasoning?", via: "smart" },
+  { id: "r3", question: "Can I use my own theme?", via: "smart" },
+  { id: "r4", question: "Which databases can it sync with?", via: "smart" },
 ];
 
 /** A departure board of real questions, answered live by this site's own guide assistant */
@@ -36,7 +36,7 @@ export function LiveBoard({ apiKey }: { apiKey: string }) {
     setResults((all) => ({ ...all, [row.id]: { status: "running", sources: [], answer: "" } }));
     try {
       await client.streamChat(
-        { message: row.question, conversationId: `c_board_${Math.random().toString(36).slice(2, 12)}`, strategy: row.via === "smart" ? undefined : row.via },
+        { message: row.question, conversationId: `c_board_${Math.random().toString(36).slice(2, 12)}` },
         {
           onRetrieval: (info) => set((r) => ({ ...r, retrieval: info })),
           onSources: (sources) => set((r) => ({ ...r, sources })),
@@ -76,7 +76,7 @@ export function LiveBoard({ apiKey }: { apiKey: string }) {
           </div>
           {rows.map((row) => {
             const r = results[row.id];
-            const line = r?.retrieval?.strategy ?? (row.via === "smart" ? "smart" : row.via);
+            const line = r?.retrieval?.strategy ?? "smart";
             const isSel = selected === row.id;
             return (
               <div

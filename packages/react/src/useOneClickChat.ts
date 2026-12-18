@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient, randomId } from "./client";
-import type { ChatController, ChatMessage, ChatStatus, ConversationStatus, LeadInput, RetrievalStrategy, WidgetConfig } from "./types";
+import type { ChatController, ChatMessage, ChatStatus, ConversationStatus, LeadInput, WidgetConfig } from "./types";
 
 export type UseOneClickChatOptions = {
   apiKey: string;
@@ -8,7 +8,6 @@ export type UseOneClickChatOptions = {
   /** Keep the conversation after a page reload (default true) */
   persist?: boolean;
   metadata?: Record<string, unknown>;
-  strategy?: RetrievalStrategy;
   onMessage?: (message: ChatMessage) => void;
   onError?: (error: string) => void;
 };
@@ -144,7 +143,7 @@ export function useOneClickChat(options: UseOneClickChatOptions): ChatController
       const acc: ChatMessage = { ...assistant };
       try {
         await client.streamChat(
-          { message, conversationId: cid, visitorId: visitorId(), metadata: optsRef.current.metadata, strategy: optsRef.current.strategy },
+          { message, conversationId: cid, visitorId: visitorId(), metadata: optsRef.current.metadata },
           {
             onMeta: (meta) => {
               if (!meta.messageId) {

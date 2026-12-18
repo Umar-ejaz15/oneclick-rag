@@ -35,6 +35,38 @@ export type ThemeTokens = {
   /** Window size in px (floating mode) */
   width: number;
   height: number;
+  /** Base text size in px */
+  fontSize: number;
+  /** Space between and inside messages */
+  density: "compact" | "comfortable" | "spacious";
+  /** solid = coloured bar, minimal = blends into the window */
+  headerStyle: "solid" | "minimal";
+  /** plain = assistant text sits on the background, bubbles = in a bubble like the visitor's */
+  messageStyle: "plain" | "bubbles";
+  /** Starter questions as a stacked list or as compact chips */
+  suggestionStyle: "list" | "chips";
+  inputStyle: "filled" | "outlined" | "underline";
+  /** Icon on the chat button. "avatar" uses avatarUrl */
+  launcherIcon: "chat" | "sparkle" | "help" | "headset" | "book" | "avatar";
+  /** Chat button size in px */
+  launcherSize: number;
+  /** Distance from the screen edge in px (floating mode) */
+  offsetX: number;
+  offsetY: number;
+  /** How the window opens */
+  animation: "pop" | "slide" | "fade" | "none";
+  /** Window border in px (0 = none) */
+  borderWidth: number;
+};
+
+/** What to show around each answer. All on by default except timestamps */
+export type MessageDisplay = {
+  avatars: boolean;
+  timestamps: boolean;
+  feedback: boolean;
+  copy: boolean;
+  route: boolean;
+  grounding: boolean;
 };
 
 export type ThemeName = "signal" | "cobalt" | "midnight" | "paper" | "glass" | "bloom" | "forest";
@@ -101,6 +133,33 @@ export type WidgetConfig = {
   leads?: LeadConfig | null;
   /** Shown when "Talk to a person" is on */
   handoff?: { label: string } | null;
+} & BehaviorOptions;
+
+/** Behaviour options. Set them on the Appearance page or as props; props win */
+export type BehaviorOptions = {
+  /** Line under the name in the header. Empty shows "Answers from <project>" */
+  headerSubtitle?: string | null;
+  /** Green "online" dot in the header */
+  showStatusDot?: boolean;
+  showTimestamps?: boolean;
+  /** Assistant avatar beside each answer */
+  showAvatars?: boolean;
+  /** Thumbs up and down under answers */
+  showFeedback?: boolean;
+  /** Copy button under answers */
+  showCopy?: boolean;
+  /** Which retrieval line answered, e.g. "Tree reasoning over 2 sections" */
+  showRoute?: boolean;
+  /** "92% grounded" badge */
+  showGrounding?: boolean;
+  /** Small print above the input, e.g. "AI answers can be wrong" */
+  disclaimer?: string | null;
+  /** A speech bubble next to the closed chat button, e.g. "Questions about shipping?" */
+  teaser?: string | null;
+  /** Open the chat by itself after this many seconds, once per visit (0 = never) */
+  autoOpenSeconds?: number;
+  /** Hide the floating chat on phones */
+  hideOnMobile?: boolean;
 };
 
 export type LeadConfig = { mode: "before" | "after" | "fallback"; title: string; description: string; askName: boolean; askPhone: boolean };
@@ -157,6 +216,7 @@ export type LauncherProps = { open: boolean; toggle: () => void; label?: string 
 export type HeaderProps = {
   title: string;
   subtitle: string;
+  showStatusDot?: boolean;
   avatarUrl?: string | null;
   onClose?: () => void;
   onReset: () => void;
@@ -165,7 +225,7 @@ export type HeaderProps = {
   handoffLabel?: string;
   className?: string;
 };
-export type WelcomeProps = { title: string; message: string; suggestions: string[]; onPick: (q: string) => void; avatarUrl?: string | null };
+export type WelcomeProps = { title: string; message: string; suggestions: string[]; onPick: (q: string) => void; avatarUrl?: string | null; suggestionStyle?: ThemeTokens["suggestionStyle"] };
 export type MessageProps = {
   message: ChatMessage;
   isLast: boolean;
@@ -175,6 +235,8 @@ export type MessageProps = {
   /** Set when "Talk to a person" is available for this message */
   onHandoff?: () => void;
   handoffLabel?: string;
+  /** What to show around the message */
+  display?: Partial<MessageDisplay>;
 };
 export type ComposerProps = {
   placeholder: string;
@@ -243,8 +305,6 @@ export type OneClickChatProps = {
   metadata?: Record<string, unknown>;
   /** Keep the conversation after a page reload (default true) */
   persist?: boolean;
-  /** Force one retrieval strategy instead of the project's setting (useful for testing) */
-  strategy?: RetrievalStrategy;
   onMessage?: (message: ChatMessage) => void;
   onError?: (error: string) => void;
-};
+} & BehaviorOptions;
