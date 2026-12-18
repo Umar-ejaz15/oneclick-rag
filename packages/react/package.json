@@ -1,7 +1,7 @@
 {
   "name": "@oneclick-rag/react",
-  "version": "1.0.0",
-  "description": "Drop-in AI chat for React and Next.js that answers from your app's own content. Theme it, restyle it, or go fully headless.",
+  "version": "1.1.0",
+  "description": "Drop-in AI chat for React and Next.js that answers from your app's own content. Theme it, restyle it, or go fully headless. The /core entry runs anywhere: React Native, Electron, Capacitor, Tauri.",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -9,16 +9,47 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-      "require": { "types": "./dist/index.d.cts", "default": "./dist/index.cjs" }
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./core": {
+      "import": {
+        "types": "./dist/core.d.ts",
+        "default": "./dist/core.js"
+      },
+      "require": {
+        "types": "./dist/core.d.cts",
+        "default": "./dist/core.cjs"
+      }
     },
     "./styles.css": "./dist/styles.css",
     "./widget.js": "./dist/widget.global.js",
     "./package.json": "./package.json"
   },
-  "files": ["dist", "README.md"],
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "sideEffects": false,
-  "keywords": ["rag", "chatbot", "ai", "react", "nextjs", "chat-widget", "retrieval-augmented-generation"],
+  "keywords": [
+    "rag",
+    "chatbot",
+    "ai",
+    "react",
+    "nextjs",
+    "chat-widget",
+    "retrieval-augmented-generation",
+    "react-native",
+    "electron",
+    "capacitor",
+    "tauri"
+  ],
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch"

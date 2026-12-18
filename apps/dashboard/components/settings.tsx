@@ -205,6 +205,12 @@ export function Settings({ projectId }: { projectId: string }) {
                 label="Remove personal details"
                 description="Emails, phone, card and ID numbers become [email], [phone]… in stored chats and new content."
               />
+              <Switch
+                checked={s.security.allowApps !== false}
+                onChange={(v) => up("security", { allowApps: v })}
+                label="Allow mobile and desktop apps"
+                description="Android, iOS, React Native, Electron, Capacitor, Tauri and browser extensions. Only matters when you limit websites below."
+              />
               <Switch checked={s.security.allowVisitorUploads} onChange={(v) => up("security", { allowVisitorUploads: v })} label="Let visitors attach documents" description="Only searchable inside that visitor's own conversation." />
               <Field label="Delete conversations after" htmlFor="ret">
                 <Select id="ret" value={s.privacy.retentionDays} onChange={(e) => up("privacy", { retentionDays: Number(e.target.value) })}>

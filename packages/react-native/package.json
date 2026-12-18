@@ -1,0 +1,40 @@
+{
+  "name": "@oneclick-rag/react-native",
+  "version": "1.0.0",
+  "description": "Native chat for React Native and Expo apps (Android and iOS) that answers from your own content and shows the source of every answer.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "react-native": "./src/index.tsx",
+  "exports": {
+    ".": {
+      "react-native": "./src/index.tsx",
+      "import": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+      "require": { "types": "./dist/index.d.cts", "default": "./dist/index.cjs" }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "src", "README.md"],
+  "sideEffects": false,
+  "keywords": ["rag", "chatbot", "ai", "react-native", "expo", "android", "ios", "chat"],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@oneclick-rag/react": "^1.1.0"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.72"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "react": "^19.3.1",
+    "react-native": "^0.89.1",
+    "tsup": "^8.5.1",
+    "typescript": "~5.9.3"
+  }
+}
