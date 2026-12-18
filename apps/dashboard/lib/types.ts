@@ -19,7 +19,7 @@ export type ProjectSettings = {
     aiSummaries: boolean;
   };
   prompt: { instructions: string; strict: boolean; fallback: string };
-  security: { allowedDomains: string[]; allowVisitorUploads: boolean; rateLimitPerMinute: number };
+  security: { allowedDomains: string[]; allowVisitorUploads: boolean; rateLimitPerMinute: number; /** Mobile, desktop and extension apps (origin "null", file:, app:, capacitor: …) */ allowApps: boolean };
   /** Ask visitors for contact details */
   leads: {
     mode: "off" | "before" | "after" | "fallback";
@@ -91,7 +91,7 @@ export const defaultSettings = (): ProjectSettings => ({
     strict: true,
     fallback: "I couldn't find that in the information I have. Could you rephrase, or ask about something else?",
   },
-  security: { allowedDomains: [], allowVisitorUploads: false, rateLimitPerMinute: 30 },
+  security: { allowedDomains: [], allowVisitorUploads: false, rateLimitPerMinute: 30, allowApps: true },
   leads: {
     mode: "off",
     afterMessages: 2,

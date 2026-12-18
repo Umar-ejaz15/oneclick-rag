@@ -112,6 +112,52 @@ chat.destroy();
 \`\`\``,
   },
   {
+    slug: "apps",
+    title: "Mobile and desktop apps",
+    summary: "React Native, Android, iOS, Flutter, Electron, Tauri, extensions, links and iframes.",
+    body: `# Where it runs
+| Platform | How |
+|---|---|
+| Any website | One script tag |
+| React and Next.js | @oneclick-rag/react |
+| React Native and Expo (Android, iOS) | @oneclick-rag/react-native, a native component |
+| Android (Kotlin, Java) | WebView with the hosted chat page |
+| iOS (SwiftUI, UIKit) | WKWebView with the hosted chat page |
+| Flutter | webview_flutter with the hosted chat page |
+| Electron and Tauri | Script tag in your page, or a window with the hosted chat page |
+| Browser extensions | iframe of the hosted chat page in a side panel or popup |
+| Notion, Google Sites, LMS pages | iframe of the hosted chat page |
+| Email, WhatsApp, QR codes | A link to the hosted chat page |
+| Your own backend | HTTP API with the secret key |
+| AI tools (Claude, Cursor) | MCP server and llms.txt |
+
+# The hosted chat page
+Every project has a full-screen chat at:
+\`\`\`
+https://your-app/chat/pk_...
+\`\`\`
+Add ?scheme=dark, ?scheme=auto or ?theme=midnight to change the look. It uses the same knowledge, theme and Inbox as the website widget, and because it calls the API from its own address it works inside any WebView without CORS or domain settings.
+
+# React Native
+\`\`\`bash
+npm install @oneclick-rag/react-native @react-native-async-storage/async-storage
+\`\`\`
+\`\`\`tsx
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { OneClickChat } from "@oneclick-rag/react-native";
+
+<OneClickChat apiKey="pk_..." baseUrl="https://your-app" storage={AsyncStorage} />
+// mode="floating" adds a chat button that opens a full-screen sheet
+\`\`\`
+Replies stream through XMLHttpRequest, which React Native supports on Android and iOS. useOneClickChat is exported for custom designs.
+
+# Any other JavaScript runtime
+@oneclick-rag/react/core has the API client and the headless hook with no DOM or CSS: Capacitor, Ionic, Electron renderers, Tauri and Node scripts can all use it. Pass your own storage (getItem, setItem, removeItem, sync or async) and transport ("fetch" or "xhr") if needed.
+
+# Allowed domains and apps
+Native Android and iOS requests send no origin and are always accepted. Electron (file:// or app://), Capacitor on iOS, Tauri and browser extensions send "null" or an app address: these are accepted while "Allow mobile and desktop apps" is on in Settings (it is by default). Capacitor on Android uses http://localhost, so add localhost to the allowed domains if you limit them.`,
+  },
+  {
     slug: "customizing",
     title: "Customizing",
     summary: "Five levels, from one prop to a fully custom interface.",

@@ -57,6 +57,9 @@ function originAllowed(project: ProjectRow, req: Request) {
   if (!origin || !allowed.length) return true;
   const self = new URL(req.url).origin;
   if (origin === self) return true;
+  // Apps: Electron (file://, app://), Capacitor/Ionic, Tauri, browser extensions and sandboxed WebViews send
+  // "null" or a non-web scheme. Native Android/iOS/React Native requests send no origin and pass above.
+  if (origin === "null" || !/^https?:\/\//i.test(origin)) return project.settings.security.allowApps !== false;
   let host = "";
   try {
     host = new URL(origin).hostname.toLowerCase();
@@ -74,7 +77,12 @@ export async function publicProject(req: Request) {
   if (!key.startsWith("pk_")) throw new HttpError(401, "Missing public key. Pass apiKey=\"pk_...\" from the Install page.");
   const project = await getProjectByPublicKey(key);
   if (!project) throw new HttpError(401, "That public key doesn't match any project.");
-  if (!originAllowed(project, req)) throw new HttpError(403, `This website isn't in the project's allowed domains.`);
+  if (!originAllowed(project, req)) {
+    const o = req.headers.get("origin") || "";
+    throw new HttpError(403, o === "null" || !/^https?:\/\//i.test(o)
+      ? "Apps are turned off for this project. Turn on \"Allow mobile and desktop apps\" in Settings."
+      : "This website isn't in the project's allowed domains.");
+  }
   return project;
 }
 

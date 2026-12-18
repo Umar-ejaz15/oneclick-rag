@@ -2,6 +2,17 @@ export const metadata = { title: "Changelog" };
 
 const releases = [
   {
+    version: "1.5.0",
+    date: "18 December 2026",
+    items: [
+      "Runs everywhere: a hosted full-screen chat page at /chat/pk_… for links, QR codes, iframes and WebViews (Android, iOS, Flutter, Electron, Tauri, browser extensions).",
+      "@oneclick-rag/react-native: a native chat component for React Native and Expo on Android and iOS, with streaming replies, sources, grounding, hand-off and leads.",
+      "@oneclick-rag/react/core: the API client and headless hook with no DOM or CSS, for any JavaScript runtime. Pluggable storage (AsyncStorage) and an XMLHttpRequest transport for runtimes without streaming fetch.",
+      "New Install tabs for mobile apps, desktop apps and links or iframes, with code already filled in with your key.",
+      "Setting: Allow mobile and desktop apps, for apps that send no web address (Electron, Capacitor, Tauri, extensions).",
+    ],
+  },
+  {
     version: "1.4.0",
     date: "18 December 2026",
     items: [

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createClient, randomId } from "./client";
+import { createClient, randomId, type Transport } from "./client";
 import type { ChatController, ChatMessage, ChatStatus, ConversationStatus, LeadInput, WidgetConfig } from "./types";
 
 export type UseOneClickChatOptions = {
@@ -10,26 +10,39 @@ export type UseOneClickChatOptions = {
   metadata?: Record<string, unknown>;
   onMessage?: (message: ChatMessage) => void;
   onError?: (error: string) => void;
+  /**
+   * Where the conversation id is kept between sessions. Defaults to localStorage in browsers.
+   * In React Native pass AsyncStorage (sync or async getItem/setItem/removeItem both work).
+   */
+  storage?: ChatStorage;
+  /** How replies stream: "auto" (default) picks fetch in browsers and XMLHttpRequest in React Native */
+  transport?: Transport;
 };
 
-const storage = {
-  get(key: string) {
+export type ChatStorage = {
+  getItem: (key: string) => string | null | Promise<string | null>;
+  setItem: (key: string, value: string) => void | Promise<void>;
+  removeItem: (key: string) => void | Promise<void>;
+};
+
+const webStorage: ChatStorage = {
+  getItem: (k) => {
     try {
-      return typeof window !== "undefined" ? window.localStorage.getItem(key) : null;
+      return typeof window !== "undefined" && window.localStorage ? window.localStorage.getItem(k) : null;
     } catch {
       return null;
     }
   },
-  set(key: string, value: string) {
+  setItem: (k, v) => {
     try {
-      window.localStorage.setItem(key, value);
+      window.localStorage.setItem(k, v);
     } catch {
-      /* private mode */
+      /* private mode or no localStorage */
     }
   },
-  remove(key: string) {
+  removeItem: (k) => {
     try {
-      window.localStorage.removeItem(key);
+      window.localStorage.removeItem(k);
     } catch {
       /* ignore */
     }
@@ -43,8 +56,20 @@ const storage = {
  * chat.sendMessage("How do refunds work?")
  */
 export function useOneClickChat(options: UseOneClickChatOptions): ChatController {
-  const { apiKey, baseUrl, persist = true } = options;
-  const client = useMemo(() => createClient({ apiKey, baseUrl }), [apiKey, baseUrl]);
+  const { apiKey, baseUrl, persist = true, transport = "auto" } = options;
+  const client = useMemo(() => createClient({ apiKey, baseUrl, transport }), [apiKey, baseUrl, transport]);
+  const store = options.storage ?? webStorage;
+  const storeRef = useRef(store);
+  storeRef.current = store;
+  const storage = useMemo(
+    () => ({
+      get: (k: string) => Promise.resolve().then(() => storeRef.current.getItem(k)).catch(() => null),
+      set: (k: string, v: string) => void Promise.resolve().then(() => storeRef.current.setItem(k, v)).catch(() => undefined),
+      remove: (k: string) => void Promise.resolve().then(() => storeRef.current.removeItem(k)).catch(() => undefined),
+    }),
+    [],
+  );
+  const visitorRef = useRef<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [status, setStatus] = useState<ChatStatus>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -79,12 +104,17 @@ export function useOneClickChat(options: UseOneClickChatOptions): ChatController
 
   useEffect(() => {
     if (!persist) return;
-    const saved = storage.get(convKey);
-    if (!saved) return;
     let alive = true;
-    client
-      .getConversation(saved)
+    let saved: string | null = null;
+    storage
+      .get(convKey)
+      .then((s) => {
+        saved = s;
+        if (!s || !alive) return null;
+        return client.getConversation(s);
+      })
       .then((r) => {
+        if (!r || !saved) return;
         if (!alive) return;
         setConversationId(saved);
         setMessages(r.messages.map((m) => ({ ...m, status: "done" })));
@@ -95,7 +125,13 @@ export function useOneClickChat(options: UseOneClickChatOptions): ChatController
     return () => {
       alive = false;
     };
-  }, [client, convKey, persist]);
+  }, [client, convKey, persist, storage]);
+
+  useEffect(() => {
+    storage.get(visitorKey).then((v) => {
+      if (v && !visitorRef.current) visitorRef.current = v;
+    });
+  }, [storage]);
 
   const ensureConversation = useCallback(() => {
     if (conversationId) return conversationId;
@@ -103,16 +139,15 @@ export function useOneClickChat(options: UseOneClickChatOptions): ChatController
     setConversationId(id);
     if (persist) storage.set(convKey, id);
     return id;
-  }, [conversationId, convKey, persist]);
+  }, [conversationId, convKey, persist, storage]);
 
   const visitorId = useCallback(() => {
-    let v = storage.get(visitorKey);
-    if (!v) {
-      v = randomId("v_");
-      storage.set(visitorKey, v);
+    if (!visitorRef.current) {
+      visitorRef.current = randomId("v_");
+      storage.set(visitorKey, visitorRef.current);
     }
-    return v;
-  }, []);
+    return visitorRef.current;
+  }, [storage]);
 
   const patch = useCallback((id: string, fn: (m: ChatMessage) => ChatMessage) => {
     setMessages((list) => list.map((m) => (m.id === id ? fn(m) : m)));
@@ -216,7 +251,7 @@ export function useOneClickChat(options: UseOneClickChatOptions): ChatController
     setConvStatus("bot");
     setLeadAsked(false);
     storage.remove(convKey);
-  }, [convKey]);
+  }, [convKey, storage]);
 
   // While a person is involved, check for their replies every few seconds
   useEffect(() => {

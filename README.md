@@ -3,9 +3,12 @@
 An importable AI chat component plus a dashboard that turns your files, website, APIs and databases into an assistant that answers from them, with a citation for every answer.
 
 ```
-apps/dashboard      Next.js dashboard + the RAG engine + the public API      → http://localhost:3000
-packages/react      @oneclick-rag/react: the chat component developers import
+apps/dashboard          Next.js dashboard + the RAG engine + the public API      → http://localhost:3000
+packages/react          @oneclick-rag/react: the chat component for websites, React and Next.js (+ /core for any JS runtime)
+packages/react-native   @oneclick-rag/react-native: a native chat component for React Native and Expo (Android, iOS)
 ```
+
+**Runs everywhere:** any website (script tag), React and Next.js, React Native and Expo, Android, iOS and Flutter (WebView with the hosted page at `/chat/pk_…`), Electron and Tauri, browser extensions, iframes (Notion, Google Sites, LMS pages), share links and QR codes, your backend (HTTP API) and AI tools (MCP server, llms.txt). Code for each is on the dashboard's Install page and in the docs under "Mobile and desktop apps".
 
 ## What's inside
 
@@ -119,6 +122,8 @@ cd packages/react
 npm login
 npm publish --access public
 ```
+
+Publish `packages/react` first, then `packages/react-native` (it depends on `@oneclick-rag/react` 1.1 or newer).
 
 The `@oneclick-rag` scope must exist on npm first (create a free organization with that name), or rename the package in `packages/react/package.json`, for example to `oneclick-rag-react`. Until then, other projects can install it from the folder: `npm install ../oneclick-rag/packages/react`.
 

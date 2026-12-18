@@ -19,9 +19,24 @@ function cleanBase(baseUrl?: string) {
   return "";
 }
 
+/** fetch streams responses in browsers; React Native and some older WebViews only stream through XMLHttpRequest */
+export type Transport = "auto" | "fetch" | "xhr";
+
+function isReactNative() {
+  return typeof navigator !== "undefined" && (navigator as { product?: string }).product === "ReactNative";
+}
+
+function pickTransport(t: Transport): "fetch" | "xhr" {
+  if (t !== "auto") return t;
+  if (isReactNative()) return "xhr";
+  const canStream = typeof ReadableStream !== "undefined" && typeof TextDecoder !== "undefined" && typeof fetch !== "undefined";
+  return canStream ? "fetch" : "xhr";
+}
+
 /** Small API client. Usable on its own if you want to build something other than a chat UI */
-export function createClient({ apiKey, baseUrl }: { apiKey: string; baseUrl?: string }) {
+export function createClient({ apiKey, baseUrl, transport = "auto" }: { apiKey: string; baseUrl?: string; transport?: Transport }) {
   const base = cleanBase(baseUrl);
+  const mode = pickTransport(transport);
   const headers = { "x-api-key": apiKey };
 
   async function json<T>(res: Response): Promise<T> {
@@ -81,6 +96,7 @@ export function createClient({ apiKey, baseUrl }: { apiKey: string; baseUrl?: st
       handlers: StreamHandlers,
       signal?: AbortSignal,
     ) {
+      if (mode === "xhr") return xhrStream(`${base}/api/v1/chat`, { ...headers, "content-type": "application/json", accept: "text/event-stream" }, JSON.stringify(body), handlers, signal);
       const res = await fetch(`${base}/api/v1/chat`, {
         method: "POST",
         headers: { ...headers, "content-type": "application/json", accept: "text/event-stream" },
@@ -108,6 +124,63 @@ export function createClient({ apiKey, baseUrl }: { apiKey: string; baseUrl?: st
       if (buffer.trim()) dispatch(buffer, handlers);
     },
   };
+}
+
+/** Server-sent events over XMLHttpRequest: the response text grows on every progress event */
+function xhrStream(url: string, headers: Record<string, string>, body: string, handlers: StreamHandlers, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    let seen = 0;
+    let buffer = "";
+    const drain = (final: boolean) => {
+      const text = xhr.responseText || "";
+      if (text.length > seen) {
+        buffer += text.slice(seen);
+        seen = text.length;
+      }
+      let idx: number;
+      while ((idx = buffer.indexOf("\n\n")) !== -1) {
+        const raw = buffer.slice(0, idx);
+        buffer = buffer.slice(idx + 2);
+        dispatch(raw, handlers);
+      }
+      if (final && buffer.trim()) {
+        dispatch(buffer, handlers);
+        buffer = "";
+      }
+    };
+    xhr.open("POST", url, true);
+    xhr.responseType = "text";
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
+    xhr.onprogress = () => {
+      if (xhr.status >= 200 && xhr.status < 300) drain(false);
+    };
+    xhr.onload = () => {
+      if (xhr.status < 200 || xhr.status >= 300) {
+        let msg = `Chat request failed (${xhr.status})`;
+        try {
+          msg = (JSON.parse(xhr.responseText) as { error?: string }).error || msg;
+        } catch {
+          /* not JSON */
+        }
+        reject(new Error(msg));
+        return;
+      }
+      drain(true);
+      resolve();
+    };
+    xhr.onerror = () => reject(new Error("Network error: couldn't reach the assistant."));
+    xhr.onabort = () => {
+      const e = new Error("Stopped");
+      e.name = "AbortError";
+      reject(e);
+    };
+    if (signal) {
+      if (signal.aborted) return xhr.abort();
+      signal.addEventListener("abort", () => xhr.abort(), { once: true });
+    }
+    xhr.send(body);
+  });
 }
 
 function dispatch(raw: string, h: StreamHandlers) {

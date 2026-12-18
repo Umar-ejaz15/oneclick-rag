@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { api, useApi } from "@/lib/client";
 import { Button, Code, CopyButton, PageHeader, Segmented, Spinner } from "./ui";
 
-type Tab = "react" | "script" | "custom" | "api";
+type Tab = "react" | "script" | "mobile" | "desktop" | "link" | "custom" | "api";
 
 export function Install({ projectId }: { projectId: string }) {
   const { data, refresh } = useApi<{ project: { public_key: string; secret_key: string; name: string } }>(`/api/projects/${projectId}`);
@@ -54,6 +54,9 @@ export function Install({ projectId }: { projectId: string }) {
           options={[
             { value: "script", label: "Any website" },
             { value: "react", label: "React and Next.js" },
+            { value: "mobile", label: "Mobile apps" },
+            { value: "desktop", label: "Desktop apps" },
+            { value: "link", label: "Link or iframe" },
             { value: "custom", label: "Custom design" },
             { value: "api", label: "Server API" },
           ]}
@@ -131,6 +134,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </Step>
         </ol>
       )}
+
+      {tab === "mobile" && <MobileInstall pk={pk} origin={origin} />}
+      {tab === "desktop" && <DesktopInstall pk={pk} origin={origin} />}
+      {tab === "link" && <LinkInstall pk={pk} origin={origin} />}
 
       {tab === "custom" && (
         <div className="space-y-8">
@@ -307,5 +314,230 @@ function InstallCheck({ projectId }: { projectId: string }) {
       </div>
       {result && <p role="status" className={`mt-2 text-[13px] font-medium ${result.ok ? "text-mint" : "text-danger"}`}>{result.message}</p>}
     </form>
+  );
+}
+
+/* ---------- Apps: one hosted chat page plus a native React Native package ---------- */
+
+type Mobile = "rn" | "android" | "ios" | "flutter";
+
+function MobileInstall({ pk, origin }: { pk: string; origin: string }) {
+  const [m, setM] = useState<Mobile>("rn");
+  const url = `${origin}/chat/${pk}`;
+  return (
+    <div className="space-y-6">
+      <p className="max-w-2xl text-[15px] text-muted-foreground">
+        React Native gets a native chat component. Android, iOS and Flutter open the hosted chat page in a WebView: same answers, sources, theme and Inbox, nothing extra to configure.
+      </p>
+      <Segmented<Mobile>
+        value={m}
+        onChange={setM}
+        options={[
+          { value: "rn", label: "React Native and Expo" },
+          { value: "android", label: "Android" },
+          { value: "ios", label: "iOS" },
+          { value: "flutter", label: "Flutter" },
+        ]}
+      />
+      {m === "rn" && (
+        <ol className="space-y-8">
+          <Step n={1} title="Install the package">
+            <Code lang="terminal" code="npm install @oneclick-rag/react-native @react-native-async-storage/async-storage" />
+            <p className="mt-2 text-[13px] text-muted-foreground">Works with Expo and bare React Native 0.72 or newer, on Android and iOS. Replies stream as they are written.</p>
+          </Step>
+          <Step n={2} title="Add it to a screen">
+            <Code
+              lang="HelpScreen.tsx"
+              code={`import AsyncStorage from "@react-native-async-storage/async-storage";
+import { OneClickChat } from "@oneclick-rag/react-native";
+
+export default function HelpScreen() {
+  return (
+    <OneClickChat
+      apiKey="${pk}"
+      baseUrl="${origin}"
+      storage={AsyncStorage}   // keeps the conversation between launches
+    />
+  );
+}`}
+            />
+          </Step>
+          <Step n={3} title="Or a chat button over any screen">
+            <Code lang="App.tsx" code={`<OneClickChat apiKey="${pk}" baseUrl="${origin}" mode="floating" />`} />
+            <p className="mt-2 text-[13px] text-muted-foreground">Want your own design? <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[12px]">useOneClickChat</code> is exported too.</p>
+          </Step>
+        </ol>
+      )}
+      {m === "android" && (
+        <ol className="space-y-8">
+          <Step n={1} title="Allow internet access">
+            <Code lang="AndroidManifest.xml" code={`<uses-permission android:name="android.permission.INTERNET" />`} />
+          </Step>
+          <Step n={2} title="Jetpack Compose">
+            <Code
+              lang="HelpChat.kt"
+              code={`@Composable
+fun HelpChat() {
+    AndroidView(modifier = Modifier.fillMaxSize(), factory = { context ->
+        WebView(context).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            loadUrl("${url}")
+        }
+    })
+}`}
+            />
+          </Step>
+          <Step n={3} title="Or classic Views">
+            <Code
+              lang="HelpActivity.kt"
+              code={`class HelpActivity : AppCompatActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            loadUrl("${url}")
+        })
+    }
+}`}
+            />
+          </Step>
+        </ol>
+      )}
+      {m === "ios" && (
+        <ol className="space-y-8">
+          <Step n={1} title="SwiftUI">
+            <Code
+              lang="HelpChat.swift"
+              code={`import SwiftUI
+import WebKit
+
+struct HelpChat: UIViewRepresentable {
+    func makeUIView(context: Context) -> WKWebView {
+        let web = WKWebView()
+        web.load(URLRequest(url: URL(string: "${url}")!))
+        return web
+    }
+    func updateUIView(_ view: WKWebView, context: Context) {}
+}
+
+// Use it: .sheet(isPresented: $showHelp) { HelpChat() }`}
+            />
+          </Step>
+        </ol>
+      )}
+      {m === "flutter" && (
+        <ol className="space-y-8">
+          <Step n={1} title="Add the WebView package">
+            <Code lang="terminal" code="flutter pub add webview_flutter" />
+          </Step>
+          <Step n={2} title="Show the chat">
+            <Code
+              lang="help_chat.dart"
+              code={`import 'package:flutter/material.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+class HelpChat extends StatelessWidget {
+  HelpChat({super.key});
+  final controller = WebViewController()
+    ..setJavaScriptMode(JavaScriptMode.unrestricted)
+    ..loadRequest(Uri.parse('${url}'));
+
+  @override
+  Widget build(BuildContext context) => Scaffold(body: SafeArea(child: WebViewWidget(controller: controller)));
+}`}
+            />
+          </Step>
+        </ol>
+      )}
+    </div>
+  );
+}
+
+type Desktop = "electron" | "tauri" | "extension";
+
+function DesktopInstall({ pk, origin }: { pk: string; origin: string }) {
+  const [d, setD] = useState<Desktop>("electron");
+  const url = `${origin}/chat/${pk}`;
+  return (
+    <div className="space-y-6">
+      <p className="max-w-2xl text-[15px] text-muted-foreground">
+        Desktop apps are web pages inside, so the same script tag works, or open the hosted chat in its own window.
+      </p>
+      <Segmented<Desktop>
+        value={d}
+        onChange={setD}
+        options={[
+          { value: "electron", label: "Electron" },
+          { value: "tauri", label: "Tauri" },
+          { value: "extension", label: "Browser extension" },
+        ]}
+      />
+      {d === "electron" && (
+        <ol className="space-y-8">
+          <Step n={1} title="A help window from the main process">
+            <Code
+              lang="main.js"
+              code={`const { BrowserWindow } = require("electron");
+
+function openHelp() {
+  const win = new BrowserWindow({ width: 420, height: 680, title: "Help" });
+  win.loadURL("${url}");
+}`}
+            />
+          </Step>
+          <Step n={2} title="Or a chat button inside your app's own page">
+            <Code lang="index.html" code={`<script src="${origin}/widget.js" data-key="${pk}" defer></script>`} />
+            <p className="mt-2 text-[13px] text-muted-foreground">
+              With a Content-Security-Policy, add <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[12px]">{origin}</code> to script-src and connect-src. Apps load from file:// or app://, which is allowed while &ldquo;Allow mobile and desktop apps&rdquo; is on in Settings.
+            </p>
+          </Step>
+        </ol>
+      )}
+      {d === "tauri" && (
+        <ol className="space-y-8">
+          <Step n={1} title="Add the chat to your front end">
+            <Code lang="index.html" code={`<script src="${origin}/widget.js" data-key="${pk}" defer></script>`} />
+            <p className="mt-2 text-[13px] text-muted-foreground">React front end? Use the React and Next.js tab instead. Allow {origin} in the CSP of tauri.conf.json.</p>
+          </Step>
+        </ol>
+      )}
+      {d === "extension" && (
+        <ol className="space-y-8">
+          <Step n={1} title="Side panel or popup page">
+            <Code
+              lang="sidepanel.html"
+              code={`<!doctype html>
+<html>
+  <body style="margin:0">
+    <iframe src="${url}" style="width:100%;height:100vh;border:0" title="Help"></iframe>
+  </body>
+</html>`}
+            />
+            <p className="mt-2 text-[13px] text-muted-foreground">Point side_panel.default_path (Chrome) or action.default_popup at this page in manifest.json.</p>
+          </Step>
+        </ol>
+      )}
+    </div>
+  );
+}
+
+function LinkInstall({ pk, origin }: { pk: string; origin: string }) {
+  const url = `${origin}/chat/${pk}`;
+  return (
+    <ol className="space-y-8">
+      <Step n={1} title="Share a link">
+        <Code lang="link" code={url} />
+        <p className="mt-2 text-[13px] text-muted-foreground">
+          A full-screen chat for emails, WhatsApp, social bios and QR codes. Add <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[12px]">?scheme=dark</code> or <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[12px]">?theme=midnight</code> to change the look.{" "}
+          <a href={url} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-2">Open it</a>
+        </p>
+      </Step>
+      <Step n={2} title="Embed it where scripts aren't allowed">
+        <Code lang="html" code={`<iframe src="${url}" style="width:100%;height:640px;border:0;border-radius:12px" title="Ask us"></iframe>`} />
+        <p className="mt-2 text-[13px] text-muted-foreground">Google Sites, Notion, Wix, Squarespace, Moodle and other LMS pages, help centres and dashboards.</p>
+      </Step>
+    </ol>
   );
 }
