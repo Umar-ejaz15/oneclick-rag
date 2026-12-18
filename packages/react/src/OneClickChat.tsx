@@ -19,7 +19,10 @@ import {
   CloseIcon,
   CopyIcon,
   ExternalIcon,
+  HeadsetIcon,
+  HelpIcon,
   PersonIcon,
+  SparkleIcon,
   RefreshIcon,
   SearchIcon,
   ShieldIcon,
@@ -38,6 +41,7 @@ import type {
   HeaderProps,
   LauncherProps,
   LeadFormProps,
+  MessageDisplay,
   MessageProps,
   OneClickChatProps,
   RetrievalInfo,
@@ -97,7 +101,6 @@ export function OneClickChat(props: OneClickChatProps) {
     baseUrl,
     persist,
     metadata: props.metadata,
-    strategy: props.strategy,
     onMessage: props.onMessage,
     onError: props.onError,
   });
@@ -142,6 +145,23 @@ export function OneClickChat(props: OneClickChatProps) {
   const allowUploads = props.allowUploads ?? cfg?.allowUploads ?? false;
   const showBranding = props.showBranding ?? cfg?.showBranding ?? true;
   const launcherLabel = props.launcherLabel ?? cfg?.launcherLabel ?? (tokens.launcherShape === "pill" ? "Ask us" : null);
+  // Behaviour: a prop wins, then the dashboard, then the default
+  const pick = <K extends keyof NonNullable<typeof cfg>>(k: K, fallback: NonNullable<NonNullable<typeof cfg>[K]>) =>
+    (props as Record<string, unknown>)[k as string] ?? cfg?.[k] ?? fallback;
+  const display: MessageDisplay = {
+    avatars: pick("showAvatars", true) as boolean,
+    timestamps: pick("showTimestamps", false) as boolean,
+    feedback: pick("showFeedback", true) as boolean,
+    copy: pick("showCopy", true) as boolean,
+    route: pick("showRoute", true) as boolean,
+    grounding: pick("showGrounding", true) as boolean,
+  };
+  const showStatusDot = pick("showStatusDot", true) as boolean;
+  const customSubtitle = (pick("headerSubtitle", "") as string).trim();
+  const disclaimer = (pick("disclaimer", "") as string).trim();
+  const teaser = (pick("teaser", "") as string).trim();
+  const autoOpenSeconds = Number(pick("autoOpenSeconds", 0)) || 0;
+  const hideOnMobile = pick("hideOnMobile", false) as boolean;
 
   const [openState, setOpenState] = useState(defaultOpen);
   const open = mode !== "floating" ? true : (props.open ?? openState);
@@ -152,6 +172,46 @@ export function OneClickChat(props: OneClickChatProps) {
     },
     [props.onOpenChange],
   );
+
+  // Teaser bubble and auto-open happen once per visit, never after the visitor has opened or closed the chat
+  const seenKey = `ocr:seen:${apiKey}`;
+  const [teaserHidden, setTeaserHidden] = useState(true);
+  useEffect(() => {
+    if (mode !== "floating") return;
+    let seen = false;
+    try {
+      // Without persistence (previews, demos) the teaser is never remembered
+      seen = persist && sessionStorage.getItem(seenKey) === "1";
+    } catch {
+      /* storage blocked */
+    }
+    if (seen) return;
+    setTeaserHidden(false);
+    if (!autoOpenSeconds || props.open !== undefined) return;
+    const t = setTimeout(() => setOpen(true), autoOpenSeconds * 1000);
+    return () => clearTimeout(t);
+  }, [mode, seenKey, autoOpenSeconds, props.open, setOpen, persist]);
+  useEffect(() => {
+    if (!open) {
+      if (!persist) setTeaserHidden(false);
+      return;
+    }
+    setTeaserHidden(true);
+    if (!persist) return;
+    try {
+      sessionStorage.setItem(seenKey, "1");
+    } catch {
+      /* storage blocked */
+    }
+  }, [open, seenKey, persist]);
+  const dismissTeaser = () => {
+    setTeaserHidden(true);
+    try {
+      sessionStorage.setItem(seenKey, "1");
+    } catch {
+      /* storage blocked */
+    }
+  };
 
   useEffect(() => {
     if (!open || mode !== "floating") return;
@@ -189,7 +249,7 @@ export function OneClickChat(props: OneClickChatProps) {
       ? "You're chatting with the team"
       : chat.conversationStatus === "handoff"
         ? "Waiting for a person"
-        : `Answers from ${cfg.projectName}`;
+        : customSubtitle || `Answers from ${cfg.projectName}`;
 
   return (
     <div
@@ -198,6 +258,14 @@ export function OneClickChat(props: OneClickChatProps) {
       data-position={position}
       data-open={open}
       data-scheme={tokens.colorScheme}
+      data-density={tokens.density}
+      data-header={tokens.headerStyle}
+      data-messages={tokens.messageStyle}
+      data-suggestions={tokens.suggestionStyle}
+      data-input={tokens.inputStyle}
+      data-anim={tokens.animation}
+      data-avatars={display.avatars}
+      data-hide-mobile={hideOnMobile || undefined}
       style={style as CSSProperties}
     >
       <style>{varsCss}</style>
@@ -210,6 +278,7 @@ export function OneClickChat(props: OneClickChatProps) {
           <Header
             title={botName}
             subtitle={subtitle}
+            showStatusDot={showStatusDot}
             avatarUrl={avatarUrl}
             onClose={mode === "floating" ? () => setOpen(false) : undefined}
             onReset={chat.reset}
@@ -225,6 +294,7 @@ export function OneClickChat(props: OneClickChatProps) {
                 suggestions={leadBlocking ? [] : suggestions}
                 onPick={(q) => chat.sendMessage(q)}
                 avatarUrl={avatarUrl}
+                suggestionStyle={tokens.suggestionStyle}
               />
             ) : (
               chat.messages.map((m) =>
@@ -245,6 +315,7 @@ export function OneClickChat(props: OneClickChatProps) {
                       onRate={(r) => chat.rate(m.id, r)}
                       onHandoff={canHandoff && m.offerHandoff && m === lastAssistant ? chat.requestHandoff : undefined}
                       handoffLabel={handoffLabel}
+                      display={display}
                     />
                   </div>
                 ),
@@ -283,11 +354,28 @@ export function OneClickChat(props: OneClickChatProps) {
               isUploading={chat.isUploading}
             />
           </div>
+          {disclaimer && <div className="ocr-disclaimer">{disclaimer}</div>}
           {showBranding && (
             <div className={cx("ocr-footer", slot("footer"))}>
               Powered by <a href="https://github.com/" target="_blank" rel="noopener noreferrer">OneClick RAG</a>
             </div>
           )}
+        </div>
+      )}
+      {mode === "floating" && !open && teaser && !teaserHidden && (
+        <div className="ocr-teaser" role="button" tabIndex={0} onClick={() => setOpen(true)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setOpen(true)}>
+          <span>{teaser}</span>
+          <button
+            type="button"
+            className="ocr-teaser-close"
+            aria-label="Dismiss"
+            onClick={(e) => {
+              e.stopPropagation();
+              dismissTeaser();
+            }}
+          >
+            <CloseIcon />
+          </button>
         </div>
       )}
       {mode === "floating" &&
@@ -300,6 +388,8 @@ export function OneClickChat(props: OneClickChatProps) {
             label={launcherLabel}
             className={slot("launcher")}
             shape={tokens.launcherShape}
+            icon={tokens.launcherIcon}
+            avatarUrl={avatarUrl}
             botName={botName}
           />
         ))}
@@ -307,25 +397,32 @@ export function OneClickChat(props: OneClickChatProps) {
   );
 }
 
+const LAUNCHER_ICONS = { chat: ChatIcon, sparkle: SparkleIcon, help: HelpIcon, headset: HeadsetIcon, book: BookIcon };
+
 function DefaultLauncher({
   open,
   toggle,
   label,
   className,
   shape,
+  icon = "chat",
+  avatarUrl,
   botName,
-}: LauncherProps & { shape: ThemeTokens["launcherShape"]; botName: string }) {
+}: LauncherProps & { shape: ThemeTokens["launcherShape"]; icon?: ThemeTokens["launcherIcon"]; avatarUrl?: string | null; botName: string }) {
+  const useAvatar = icon === "avatar" && !!avatarUrl && !open;
+  const Icon = LAUNCHER_ICONS[icon === "avatar" ? "chat" : icon] ?? ChatIcon;
   return (
     <button
       type="button"
       className={cx("ocr-launcher", className)}
       data-shape={shape}
+      data-icon={useAvatar ? "avatar" : icon}
       data-open={open}
       onClick={toggle}
       aria-label={open ? "Close chat" : `Open chat with ${botName}`}
       aria-expanded={open}
     >
-      {open ? <ChevronDownIcon /> : <ChatIcon />}
+      {open ? <ChevronDownIcon /> : useAvatar ? <img src={avatarUrl!} alt="" /> : <Icon />}
       {!open && label && shape === "pill" ? <span>{label}</span> : null}
     </button>
   );
@@ -339,14 +436,14 @@ function Avatar({ url, small }: { url?: string | null; small?: boolean }) {
   );
 }
 
-function DefaultHeader({ title, subtitle, avatarUrl, onClose, onReset, onHandoff, handoffLabel, className }: HeaderProps) {
+function DefaultHeader({ title, subtitle, showStatusDot = true, avatarUrl, onClose, onReset, onHandoff, handoffLabel, className }: HeaderProps) {
   return (
     <div className={cx("ocr-header", className)}>
       <Avatar url={avatarUrl} />
       <div className="ocr-header-text">
         <div className="ocr-title">{title}</div>
         <div className="ocr-subtitle">
-          <span className="ocr-dot" />
+          {showStatusDot && <span className="ocr-dot" />}
           {subtitle}
         </div>
       </div>
@@ -367,14 +464,14 @@ function DefaultHeader({ title, subtitle, avatarUrl, onClose, onReset, onHandoff
   );
 }
 
-function DefaultWelcome({ title, message, suggestions, onPick, avatarUrl }: WelcomeProps) {
+function DefaultWelcome({ title, message, suggestions, onPick, avatarUrl, suggestionStyle }: WelcomeProps) {
   return (
     <div className="ocr-welcome">
       {avatarUrl && <Avatar url={avatarUrl} />}
       <div className="ocr-welcome-title">{title}</div>
       <p className="ocr-welcome-msg">{message}</p>
       {suggestions.length > 0 && (
-        <div className="ocr-suggestions">
+        <div className="ocr-suggestions" data-style={suggestionStyle}>
           {suggestions.map((q) => (
             <button type="button" key={q} className="ocr-suggestion" onClick={() => onPick(q)}>
               <span>{q}</span>
@@ -402,13 +499,20 @@ function Grounding({ value }: { value?: number | null }) {
   );
 }
 
-export function DefaultMessage({ message: m, showSources, avatarUrl, onRate, onHandoff, handoffLabel }: MessageProps) {
+const timeOf = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
+export function DefaultMessage({ message: m, showSources, avatarUrl, onRate, onHandoff, handoffLabel, display = {} }: MessageProps) {
   const [active, setActive] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const show = { avatars: true, timestamps: false, feedback: true, copy: true, route: true, grounding: true, ...display };
+  const time = show.timestamps && m.createdAt ? <time className="ocr-time" dateTime={new Date(m.createdAt).toISOString()}>{timeOf(m.createdAt)}</time> : null;
   if (m.role === "user") {
     return (
       <div className="ocr-row ocr-row-user">
-        <div className="ocr-bubble-user">{m.content}</div>
+        <div className="ocr-user-col">
+          <div className="ocr-bubble-user">{m.content}</div>
+          {time}
+        </div>
       </div>
     );
   }
@@ -423,6 +527,7 @@ export function DefaultMessage({ message: m, showSources, avatarUrl, onRate, onH
           <div className="ocr-content ocr-agent-bubble">
             <Markdown text={m.content} onCite={() => {}} activeCite={null} maxCite={0} />
           </div>
+          {time}
         </div>
       </div>
     );
@@ -468,13 +573,13 @@ export function DefaultMessage({ message: m, showSources, avatarUrl, onRate, onH
           <div className="ocr-sources">
             <div className="ocr-sources-head">
               <span>Sources</span>
-              {m.retrieval && (
+              {show.route && m.retrieval && (
                 <span className="ocr-strategy" title={m.retrieval.reason}>
                   {strategyIcon(m.retrieval.strategy)}
                   {m.retrieval.label}
                 </span>
               )}
-              {done && <Grounding value={m.grounding} />}
+              {done && show.grounding && <Grounding value={m.grounding} />}
             </div>
             <div className="ocr-chips">
               {sources.map((s) => (
@@ -496,11 +601,15 @@ export function DefaultMessage({ message: m, showSources, avatarUrl, onRate, onH
             {activeSource && <SourcePreview source={activeSource} answer={m.content} />}
           </div>
         )}
-        {done && m.content && (
+        {done && m.content && (show.copy || show.feedback) && (
           <div className="ocr-actions">
-            <button type="button" className="ocr-action" onClick={copy} aria-label="Copy answer" title="Copy">
-              {copied ? <CheckIcon /> : <CopyIcon />}
-            </button>
+            {show.copy && (
+              <button type="button" className="ocr-action" onClick={copy} aria-label="Copy answer" title="Copy">
+                {copied ? <CheckIcon /> : <CopyIcon />}
+              </button>
+            )}
+            {show.feedback && (
+              <>
             <button
               type="button"
               className="ocr-action"
@@ -521,8 +630,11 @@ export function DefaultMessage({ message: m, showSources, avatarUrl, onRate, onH
             >
               <ThumbDownIcon />
             </button>
+              </>
+            )}
           </div>
         )}
+        {time}
         {done && onHandoff && (
           <button type="button" className="ocr-handoff-offer" onClick={onHandoff}>
             <PersonIcon />

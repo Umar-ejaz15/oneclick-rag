@@ -260,11 +260,13 @@ export function Spinner({ className }: { className?: string }) {
 
 export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[] }) {
   return (
-    <div className="inline-flex rounded-[6px] border border-border bg-muted p-1">
+    <div role="radiogroup" className="inline-flex max-w-full flex-wrap rounded-[6px] border border-border bg-muted p-1">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
+          role="radio"
+          aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
             "rounded-[4px] px-3.5 py-1.5 text-[13px] font-semibold transition",

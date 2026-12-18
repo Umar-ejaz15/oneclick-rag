@@ -98,7 +98,7 @@ export function Overview({ projectId, name }: { projectId: string; name: string 
           <Section title="Questions per day" description="Last 14 days." aside={<Link href={`${base}/insights`} className="text-[13px] font-semibold underline underline-offset-2">All insights</Link>}>
             <TimeChart data={data.daily} series={[{ key: "questions", label: "Questions", color: "var(--foreground)", area: true }]} height={200} />
           </Section>
-          <Section title="Lines taken" description="Which retrieval strategy the Smart router chose.">
+          <Section title="Lines taken" description="How the Smart router found the answers.">
             {totalStrategies === 0 ? (
               <p className="text-sm text-muted-foreground">Ask a few questions in the playground to see which line each one takes.</p>
             ) : (

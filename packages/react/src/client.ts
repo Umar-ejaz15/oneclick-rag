@@ -77,7 +77,7 @@ export function createClient({ apiKey, baseUrl }: { apiKey: string; baseUrl?: st
     },
 
     async streamChat(
-      body: { message: string; conversationId: string; visitorId?: string; metadata?: Record<string, unknown>; strategy?: string },
+      body: { message: string; conversationId: string; visitorId?: string; metadata?: Record<string, unknown> },
       handlers: StreamHandlers,
       signal?: AbortSignal,
     ) {

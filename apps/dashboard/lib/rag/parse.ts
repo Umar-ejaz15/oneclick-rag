@@ -197,20 +197,48 @@ export function recordToDoc(
 ): ParsedDoc {
   const lines: string[] = [];
   const exclude = new Set((opts.exclude ?? []).map((s) => s.toLowerCase()));
-  for (const [k, v] of Object.entries(record)) {
-    if (SECRET_FIELD.test(k) || exclude.has(k.toLowerCase())) continue;
-    const val = formatValue(v);
-    if (val === "") continue;
-    lines.push(`${humanize(k)}: ${val}`);
-  }
+  // Nested objects become readable lines ("Address city: Lahore"), lists become comma lists
+  const walk = (obj: Record<string, unknown>, prefix: string, depth: number) => {
+    for (const [k, v] of Object.entries(obj)) {
+      if (SECRET_FIELD.test(k) || exclude.has(k.toLowerCase())) continue;
+      const label = prefix ? `${prefix} ${humanize(k).toLowerCase()}` : humanize(k);
+      if (v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date) && !Buffer.isBuffer(v) && !(v as { toHexString?: unknown }).toHexString && depth < 3) {
+        walk(v as Record<string, unknown>, label, depth + 1);
+        continue;
+      }
+      if (Array.isArray(v)) {
+        if (!v.length) continue;
+        if (v.every((x) => x === null || typeof x !== "object")) {
+          lines.push(`${label}: ${v.filter((x) => x !== null && x !== "").slice(0, 50).join(", ")}`);
+        } else {
+          v.slice(0, 10).forEach((item, i) => {
+            const parts = Object.entries(asObject(item))
+              .filter(([ik]) => !SECRET_FIELD.test(ik))
+              .map(([ik, iv]) => `${humanize(ik).toLowerCase()}: ${formatValue(iv)}`)
+              .filter((x) => !x.endsWith(": "));
+            if (parts.length) lines.push(`${label} ${i + 1}: ${parts.join("; ")}`);
+          });
+        }
+        continue;
+      }
+      const val = formatValue(v);
+      if (val === "") continue;
+      lines.push(`${label}: ${val}`);
+    }
+  };
+  walk(record, "", 0);
   const idKey = opts.idField && record[opts.idField] !== undefined ? opts.idField : ["id", "_id", "uuid", "slug"].find((k) => record[k] !== undefined);
   const id = idKey ? formatValue(record[idKey]) : `row-${opts.index}`;
   const tKey = TITLE_FIELDS.find((k) => typeof record[k] === "string" || typeof record[k] === "number");
   const name = tKey ? formatValue(record[tKey]) : id;
   const title = `${humanize(opts.collection)}: ${name}`.slice(0, 120);
-  const url = opts.urlTemplate ? opts.urlTemplate.replace(/\{(\w+)\}/g, (_, f) => encodeURIComponent(formatValue(record[f]))) : null;
+  // A record's own link is used when there's no template
+  const ownUrl = ["url", "link", "permalink", "href", "web_url", "html_url"].map((k) => record[k]).find((v) => typeof v === "string" && /^https?:\/\//.test(v)) as string | undefined;
+  const url = opts.urlTemplate ? opts.urlTemplate.replace(/\{(\w+)\}/g, (_, f) => encodeURIComponent(formatValue(record[f]))) : (ownUrl ?? null);
   return { externalId: `${opts.collection}:${id}`, title, url, nodes: [{ title, content: lines.join("\n"), children: [] }] };
 }
+
+const asObject = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : { value: v });
 
 function formatValue(v: unknown): string {
   if (v === null || v === undefined) return "";

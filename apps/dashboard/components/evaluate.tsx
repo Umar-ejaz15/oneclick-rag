@@ -15,7 +15,6 @@ type Score = { strategy: Strategy; passRate: number; termRate: number | null; so
 type Run = { ranAt: string; model: string | null; generate: boolean; strategies: Score[]; cases: { caseId: string; results: Record<string, CaseResult> }[] };
 type EvalSet = { id: string; name: string; cases: Case[]; last_run: Run | null; updated_at: string };
 
-const ALL: Strategy[] = ["smart", "full-context", "tree", "hybrid", "vector", "keyword"];
 const newCase = (): Case => ({ id: `case_${Math.random().toString(36).slice(2, 10)}`, question: "", expected: "", expectedSource: "" });
 
 export function Evaluate({ projectId }: { projectId: string; publicKey?: string }) {
@@ -46,7 +45,7 @@ export function Evaluate({ projectId }: { projectId: string; publicKey?: string 
     <>
       <PageHeader
         title="Evaluate"
-        description="Measure answers before visitors do. Run a set of test questions through every retrieval line and compare accuracy, grounding and speed."
+        description="Check answers before visitors see them. Write questions you know the answers to, or let it write them from your content, then run them all at once."
         actions={
           <>
             <Button onClick={() => create(true)} loading={creating === "generate"}>
@@ -96,7 +95,7 @@ export function Evaluate({ projectId }: { projectId: string; publicKey?: string 
 function SetEditor({ projectId, set, onChange }: { projectId: string; set: EvalSet; onChange: () => Promise<unknown> }) {
   const [name, setName] = useState(set.name);
   const [cases, setCases] = useState<Case[]>(set.cases.length ? set.cases : [newCase()]);
-  const [strategies, setStrategies] = useState<Strategy[]>(set.last_run?.strategies.map((s) => s.strategy) ?? ["smart", "tree", "hybrid", "vector"]);
+  const strategies: Strategy[] = ["smart"];
   const [generate, setGenerate] = useState(set.last_run?.generate ?? true);
   const [run, setRun] = useState<Run | null>(set.last_run);
   const [running, setRunning] = useState(false);
@@ -194,26 +193,7 @@ function SetEditor({ projectId, set, onChange }: { projectId: string; set: EvalS
         <Button size="sm" variant="outline" className="mt-4" onClick={() => setCases([...cases, newCase()])}><Plus className="h-3.5 w-3.5" /> Add question</Button>
 
         <div className="mt-6 flex flex-wrap items-end justify-between gap-5 border-t border-border pt-5">
-          <fieldset>
-            <legend className="mb-2 text-[13px] font-semibold">Lines to test</legend>
-            <div className="flex flex-wrap gap-2">
-              {ALL.map((s) => {
-                const on = strategies.includes(s);
-                return (
-                  <button
-                    key={s}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setStrategies(on ? strategies.filter((x) => x !== s) : [...strategies, s])}
-                    className={cn("inline-flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-[13px] font-semibold transition", on ? "border-foreground bg-card" : "border-border text-muted-foreground opacity-70 hover:opacity-100")}
-                  >
-                    <LineBullet id={s} size={20} />
-                    {lineOf(s).name}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
+          <p className="max-w-md text-[13px] text-muted-foreground">Each question goes through your assistant exactly as a visitor's would: saved answers, the Smart router and the AI model.</p>
           <div className="flex flex-wrap items-center gap-5">
             <div className="w-56"><Switch checked={generate} onChange={setGenerate} label="Write answers" description="Off: check retrieval only. Faster, no model cost." /></div>
             <Button variant="signal" size="lg" onClick={start} loading={running} disabled={!runs || runs > 120}>

@@ -62,6 +62,18 @@ export type Appearance = {
   showBranding: boolean;
   /** Starter questions were written automatically from content */
   autoSuggested?: boolean;
+  headerSubtitle: string;
+  showStatusDot: boolean;
+  showTimestamps: boolean;
+  showAvatars: boolean;
+  showFeedback: boolean;
+  showCopy: boolean;
+  showRoute: boolean;
+  showGrounding: boolean;
+  disclaimer: string;
+  teaser: string;
+  autoOpenSeconds: number;
+  hideOnMobile: boolean;
 };
 
 export const defaultSettings = (): ProjectSettings => ({
@@ -113,6 +125,18 @@ export const defaultAppearance = (name = "Assistant"): Appearance => ({
   launcherLabel: "",
   showSources: true,
   showBranding: true,
+  headerSubtitle: "",
+  showStatusDot: true,
+  showTimestamps: false,
+  showAvatars: true,
+  showFeedback: true,
+  showCopy: true,
+  showRoute: true,
+  showGrounding: true,
+  disclaimer: "",
+  teaser: "",
+  autoOpenSeconds: 0,
+  hideOnMobile: false,
 });
 
 export function mergeDeep<T>(base: T, patch: unknown): T {

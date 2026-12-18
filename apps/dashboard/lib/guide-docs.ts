@@ -77,7 +77,7 @@ Vector similarity and keyword search run together and are merged with reciprocal
 Smart is the default. Without an AI model it uses hybrid search. If the content fits the model, it uses full context. Otherwise it uses tree reasoning, and if the AI isn't confident it falls back to hybrid search. Each answer shows which strategy was used and why.
 
 ## Comparing strategies
-The Playground has a Compare view that runs one question through every strategy side by side, with timing and the passages each one found.`,
+Nobody has to choose: the Smart router decides for every question, and the Playground shows the route each answer took.`,
   },
   {
     title: "Knowledge sources and sync",
